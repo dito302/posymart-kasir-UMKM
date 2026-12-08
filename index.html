@@ -78,7 +78,41 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',
 let S=null;try{S=JSON.parse(localStorage.getItem('posy2'))}catch(e){}
 if(S&&!S.cl)S.cl=[];
 const save=()=>{try{localStorage.setItem('posy2',JSON.stringify(S))}catch(e){alert('Penyimpanan penuh! Gunakan ukuran gambar lebih kecil.')}};
-const P=id=>S.p.find(x=>x.id==id),C=id=>S.c.find(x=>x.id==id);
+const SHEET_URL = 'https://script.google.com/macros/s/AKfycbxrPfjDvL1azIdWOZriceUmIFaEcDaxWbB9dJ11eZKtNOoxF6ZC_Ab2bbnSp83A4QIu/exec';
+const sheetQueueKey = 'posy2_sheet_q';
+let sheetQ = [];
+try{sheetQ = JSON.parse(localStorage.getItem(sheetQueueKey) || '[]')}catch(e){}
+
+function flushSheetQueue(){
+  if(!SHEET_URL || !sheetQ.length || !navigator.onLine) return;
+  const batch = [...sheetQ];
+  sheetQ = [];
+  localStorage.setItem(sheetQueueKey, JSON.stringify(sheetQ));
+  fetch(SHEET_URL, {
+    method: 'POST',
+    mode: 'no-cors',
+    headers: {'Content-Type': 'text/plain;charset=utf-8'},
+    body: JSON.stringify(batch)
+  }).catch(()=>{
+    sheetQ = [...batch, ...sheetQ];
+    localStorage.setItem(sheetQueueKey, JSON.stringify(sheetQ));
+  });
+}
+
+function backupSaleToSheet(payload){
+  if(!SHEET_URL) return;
+  sheetQ.push(payload);
+  localStorage.setItem(sheetQueueKey, JSON.stringify(sheetQ));
+  flushSheetQueue();
+}
+
+window.addEventListener('online', flushSheetQueue);
+document.addEventListener('DOMContentLoaded', ()=>{
+  document.body.classList.add('posy-boot');
+  flushSheetQueue();
+  setTimeout(()=>document.body.classList.remove('posy-boot'), 600);
+});
+ const P=id=>S.p.find(x=>x.id==id),C=id=>S.c.find(x=>x.id==id);
 const pThumb=p=>p&&p.img?`<img src="${p.img}" alt="${esc(p.name)}">`:esc(p?p.emoji:'📦');
 const dk=t=>{const d=new Date(t),z=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate())};
 const fd=t=>new Date(t).toLocaleString('id-ID',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
@@ -178,7 +212,23 @@ function checkout(){
  const items=Object.entries(cart).map(([i,n])=>{const p=P(i);p.stock-=n;S.m.push({ts,name:p.name,type:'out',qty:n,note:'Penjualan #'+id});return{id:p.id,name:p.name,price:p.price,qty:n}});
  const earn=Math.floor(k.total/1e4),s={id,ts,items,...k,pay,paid:pay=='Tunai'&&cash!==''?+cash:k.total,cust:c?c.id:null,custName:c?c.name:'',note,earn};
  if(c){c.pts=c.pts-Math.round(k.rd/1e4*100)+earn;c.spent+=k.total;c.visits=(c.visits||0)+1}
- S.s.push(s);save();cart={};cash='';note='';showN=false;redeem=false;dsc='';
+ S.s.push(s);save();backupSaleToSheet({
+  event: 'sale',
+  orderId: s.id,
+  tanggal: new Date(s.ts).toISOString(),
+  toko: S.cfg.store,
+  kasir: S.u[0]?.name || '',
+  pelanggan: s.custName || 'Umum',
+  metodeBayar: s.pay,
+  subtotal: s.sub,
+  diskon: s.dv,
+  tukarPoin: s.rd,
+  pajak: s.tx,
+  total: s.total,
+  items: s.items.map(i => `${i.qty}x ${i.name} (${i.price})`).join(', '),
+  catatan: s.note || ''
+});
+ cart={};cash='';note='';showN=false;redeem=false;dsc='';
  window._n=notaText(s);
  modal(`<div style="text-align:center"><div class="ck">✓</div><b style="font-size:17px">Pembayaran Berhasil</b><div class="tot" style="margin-top:4px">${rp(s.total)}</div>${s.paid>s.total?`<div class="m">Kembalian ${rp(s.paid-s.total)}</div>`:''}${c?`<div class="m">+${earn} poin untuk ${esc(c.name)}</div>`:''}</div><div id="nota">${esc(window._n)}</div>${nbtn()}`);
  render();
