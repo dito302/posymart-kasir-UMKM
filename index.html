@@ -68,11 +68,92 @@ input,select,textarea{width:100%;padding:10px;border:1px solid var(--br);border-
 .sb{position:fixed;left:-230px;top:0;bottom:0;transition:left .2s}.sb.open{left:0}.ov.open{display:block;position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:15}
 .mb{display:block}.st{grid-template-columns:1fr 1fr}.pos{grid-template-columns:1fr}.pos .sale{order:2}.srch{display:none}.mn{padding:12px}}
 @media print{body *{visibility:hidden}#nota,#nota *{visibility:visible}#nota{position:absolute;left:0;top:0;width:58mm;border:0;font-size:11px}}
+:root{
+  --ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-snappy: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --t-fast: 150ms;
+  --t-med: 260ms;
+  --t-slow: 420ms;
+}
+@keyframes posyFadeUp{
+  from{opacity:0;transform:translateY(12px) scale(0.992)}
+  to{opacity:1;transform:translateY(0) scale(1)}
+}
+@keyframes posySplashOut{
+  0%{opacity:1;transform:scale(1)}
+  100%{opacity:0;transform:scale(1.03);visibility:hidden;pointer-events:none}
+}
+@keyframes posyModalIn{
+  from{opacity:0;transform:translateY(14px) scale(0.97)}
+  to{opacity:1;transform:translateY(0) scale(1)}
+}
+#posySplash{
+  position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:12px;
+  background:linear-gradient(145deg,#2b978d 0%,#3fb1a7 55%,#55c4ba 100%);color:#fff;
+}
+#posySplash.hide{animation:posySplashOut 0.45s var(--ease-smooth) forwards}
+#posySplash .sp-logo{
+  width:72px;height:72px;border-radius:20px;background:rgba(255,255,255,0.18);
+  display:grid;place-items:center;font-weight:700;font-size:24px;
+  box-shadow:0 14px 32px rgba(0,0,0,0.16);animation:posyFadeUp 0.5s var(--ease-smooth) both;
+}
+#posySplash .sp-title{font-size:18px;font-weight:700;animation:posyFadeUp 0.55s var(--ease-smooth) 0.06s both}
+#posySplash .sp-sub{font-size:12px;opacity:0.88;animation:posyFadeUp 0.6s var(--ease-smooth) 0.12s both}
+.posy-screen-enter{animation:posyFadeUp var(--t-med) var(--ease-smooth) both}
+button,.btn,.nav-item,.tab,[role="button"]{
+  transition:transform var(--t-fast) var(--ease-snappy),background-color var(--t-fast) var(--ease-smooth),box-shadow var(--t-fast) var(--ease-smooth),opacity var(--t-fast) var(--ease-smooth);
+}
+button:active,.btn:active,[role="button"]:active{transform:scale(0.965)}
+.cd,.card,.st,.pos,.item-card{
+  transition:transform var(--t-med) var(--ease-smooth),box-shadow var(--t-med) var(--ease-smooth),border-color var(--t-fast) var(--ease-smooth);
+}
+.cd:hover,.card:hover{transform:translateY(-2px);box-shadow:0 10px 24px rgba(15,23,42,0.07)}
+#modal.open #mb,#modal[style*="flex"] #mb,#modal[style*="block"] #mb{
+  animation:posyModalIn var(--t-med) var(--ease-smooth) both;
+}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:0.01ms !important;animation-iteration-count:1 !important;transition-duration:0.01ms !important}
+  #posySplash{display:none !important}
+}
 </style></head><body>
 <aside class="sb" id="sb"></aside><div class="ov" id="ov" onclick="menu(0)"></div>
 <div class="mn" id="mn"></div>
 <div id="modal"><div id="mb"></div></div>
 <script>
+ (function initPosyMotion(){
+  if(!document.getElementById('posySplash')){
+    const sp = document.createElement('div');
+    sp.id = 'posySplash';
+    sp.innerHTML = '<div class="sp-logo">PM</div><div class="sp-title">PosyMart Kasir</div><div class="sp-sub">Menyiapkan ruang kerja toko...</div>';
+    document.body.appendChild(sp);
+    setTimeout(()=> sp.classList.add('hide'), 520);
+    setTimeout(()=> sp.remove(), 1050);
+  }
+  function animateMainViews(){
+    const targets = document.querySelectorAll('.mn > *, main > *, .login-box, .auth-card, #loginBox');
+    targets.forEach((el, idx)=>{
+      el.classList.remove('posy-screen-enter');
+      void el.offsetWidth;
+      el.style.animationDelay = Math.min(idx * 25, 150) + 'ms';
+      el.classList.add('posy-screen-enter');
+    });
+  }
+  document.addEventListener('DOMContentLoaded', animateMainViews);
+  const wrapRender = setInterval(()=>{
+    if(typeof window.render === 'function' && !window.render._posyWrapped){
+      const origRender = window.render;
+      window.render = function(...args){
+        const res = origRender.apply(this, args);
+        requestAnimationFrame(animateMainViews);
+        return res;
+      };
+      window.render._posyWrapped = true;
+      clearInterval(wrapRender);
+    }
+  }, 100);
+  setTimeout(()=> clearInterval(wrapRender), 5000);
+})(); 
 const $=s=>document.querySelector(s),rp=n=>'Rp'+Math.round(n).toLocaleString('id-ID');
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 let S=null;try{S=JSON.parse(localStorage.getItem('posy2'))}catch(e){}
@@ -456,7 +537,24 @@ function retur(id){
  const s=S.s.find(x=>x.id==id);s.ret=true;s.rts=Date.now();
  s.items.forEach(i=>{const p=P(i.id);if(p)p.stock+=i.qty;S.m.push({ts:Date.now(),name:i.name,type:'in',qty:i.qty,note:'Retur #'+id})});
  const c=s.cust?C(s.cust):null;if(c){c.spent=Math.max(0,c.spent-s.total);c.pts=Math.max(0,c.pts-(s.earn||0))}
- save();render();
+ save();
+  backupSaleToSheet({
+  event: 'return',
+  orderId: s.id,
+  tanggal: new Date(s.rts || Date.now()).toISOString(),
+  toko: S.cfg.store,
+  kasir: S.u[0]?.name || '',
+  pelanggan: s.custName || 'Umum',
+  metodeBayar: 'Retur - ' + s.pay,
+  subtotal: -Math.abs(s.sub || 0),
+  diskon: -Math.abs(s.dv || 0),
+  tukarPoin: -Math.abs(s.rd || 0),
+  pajak: -Math.abs(s.tx || 0),
+  total: -Math.abs(s.total || 0),
+  items: s.items.map(i => `${i.qty}x ${i.name} (${i.price})`).join(', '),
+  catatan: 'Retur #' + s.id + (s.note ? ' - ' + s.note : '')
+});
+  render();
 }
 function vRet(){const L=S.s.filter(s=>s.ret).reverse();return L.map(s=>`<div class="cd r"><div><b>Retur #${s.id}</b><div class="m">${fd(s.rts||s.ts)} · ${s.items.map(i=>i.qty+'× '+esc(i.name)).join(', ')}</div></div><b class="no">${rp(s.total)}</b></div>`).join('')||'<div class="cd m">Belum ada retur. Retur dilakukan dari menu Pesanan; stok otomatis kembali.</div>'}
 function vDisc(){
