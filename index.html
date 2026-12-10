@@ -246,7 +246,7 @@ function render(){
 }
 function head(){
  const n=Object.values(cart).reduce((a,b)=>a+b,0),low=S.p.filter(p=>p.stock<=5).length;
- return `<div class="top"><button class="ib mb" onclick="menu(1)">☰</button><div><h1>${pg=='dash'?'Selamat datang kembali, '+esc(ME.name)+'! 👋':NAV.find(x=>x[0]==pg)[2]}</h1><div class="m">${pg=='dash'?'Berikut kondisi toko Anda hari ini.':esc(S.cfg.store)}</div></div>
+ return `<div class="top"><button class="ib mb" onclick="menu(1)">☰</button><div><h1>${pg=='dash'?'Selamat datang kembali, '+esc(ME.name)+'! 👋':pg=='salesDetail'?'Detail Penjualan':(NAV.find(x=>x[0]==pg)||['',''])[2]}</h1><div class="m">${pg=='dash'?'Berikut kondisi toko Anda hari ini.':esc(S.cfg.store)}</div></div>
  <div class="srch"><span>🔍</span><input id="sq" placeholder="Cari produk / barcode..." value="${esc(q)}" oninput="q=this.value;if(pg!='dash')pg='dash';render()" onkeydown="if(event.key=='Enter'&&this.value.trim()){handleBarcodeHit(this.value.trim(),true)}"><kbd>⌘K</kbd></div>
  <button class="ib" title="Scan Barcode" onclick="openScanner('cart')">📷</button>
  <button class="ib" style="${'margin-left:auto'}" onclick="bell()">🔔${low?`<i class="bd">${low}</i>`:''}</button><button class="ib" onclick="go('dash')">🛒${n?`<i class="bd">${n}</i>`:''}</button></div>`;
