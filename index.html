@@ -239,7 +239,7 @@ function render(){
  $('#sb').style.display='';const u=ME;
  $('#sb').innerHTML=`<div class="logo">🛍 ${esc(S.cfg.store)}</div>`+NAV.filter(n=>can(n[0])).map(n=>`<a class="${pg==n[0]?'on':''}" onclick="go('${n[0]}')"><i>${n[1]}</i>${n[2]}</a>`).join('')+
  `<div class="help" onclick="openCS()"><b>🎧 Butuh bantuan?</b><br>Tanya Customer Service</div><div class="me"><div class="av">${esc(u.name[0])}</div><div><b>${esc(u.name)}</b><div style="font-size:11px;opacity:.85">${esc(u.role)}</div></div></div><a onclick="logout()" style="margin-top:8px"><i>🚪</i>Keluar</a>`;
- const V={dash:vDash,sales:vSales,closing:vClose,products:vProd,customers:vCust,orders:vOrd,reports:vRep,returns:vRet,discounts:vDisc,users:vUser,settings:vSet};
+ const V={dash:vDash,sales:vSales,salesDetail:vSalesDetail,closing:vClose,products:vProd,customers:vCust,orders:vOrd,reports:vRep,returns:vRet,discounts:vDisc,users:vUser,settings:vSet};
  const keep=document.activeElement&&document.activeElement.id=='sq';
  $('#mn').innerHTML=head()+V[pg]();
  if(keep){const e=$('#sq');e.focus();e.setSelectionRange(q.length,q.length)}
@@ -560,13 +560,13 @@ function vSalesDetail(){
  const total=rows.reduce((a,s)=>a+s.total,0);
  const items=rows.reduce((a,s)=>a+s.items.reduce((x,i)=>x+i.qty,0),0);
 
- return `<div class="r" style="margin-bottom:10px"><button class="b s" onclick="pg='sales';render()">← Kembali ke Penjualan</button><span class="m">Detail Periode</span></div>`+
+ return `<div class="r" style="margin-bottom:10px"><button class="b s" onclick="pg='sales';render()">← Kembali ke Penjualan</button><span class="m">Riwayat Transaksi</span></div>`+
  `<div class="cd"><div class="m">Periode ${esc(key)}</div><div class="v">${rp(total)}</div><div class="m">${rows.length} transaksi · ${items} item</div></div>`+
- `<div class="cd"><b>Daftar Transaksi</b>${rows.map(s=>{
+ `<div class="cd"><b>Riwayat Transaksi</b>${rows.map(s=>{
   const kasir=getCashierName(s);
   const cust=getCustomerName(s);
-  return `<div class="r it" style="margin-top:8px;padding-top:8px;border-top:1px solid #eee"><div><b>#${esc(String(s.id||''))} · ${esc(s.pay||'Lainnya')}</b><div class="m">${esc(fd(s.ts))}</div><div class="m">Kasir: <b>${esc(kasir)}</b> · Pelanggan: <b>${esc(cust)}</b></div><div class="m">${s.items.map(i=>`${esc(i.name)} (x${i.qty})`).join(', ')}</div></div><div style="text-align:right"><b>${rp(s.total)}</b>${typeof showNota==='function'?`<div style="margin-top:4px"><button class="b s" onclick="showNota('${esc(String(s.id))}')">Nota</button></div>`:''}</div></div>`;
- }).join('')||'<div class="m" style="margin-top:6px">Tidak ada transaksi pada periode ini.</div>'}</div>`;
+  return `<div class="r it" style="margin-top:8px;padding-top:8px;border-top:1px solid var(--br)"><div><b>#${esc(String(s.id||''))} · ${esc(s.pay||'Lainnya')}</b><div class="m">${esc(fd(s.ts))}</div><div class="m">Kasir: <b>${esc(kasir)}</b> · Pelanggan: <b>${esc(cust)}</b></div><div class="m">${s.items.map(i=>`${esc(i.name)} (x${i.qty})`).join(', ')}</div></div><div style="text-align:right"><b>${rp(s.total)}</b>${typeof showNota==='function'?`<div style="margin-top:4px"><button class="b s" onclick="event.stopPropagation();showNota('${esc(String(s.id))}')">Nota</button></div>`:''}</div></div>`;
+ }).join('')||'<div class="m" style="margin-top:6px">Belum ada riwayat transaksi pada periode ini.</div>'}</div>`;
 }
 // === FITUR CLOSING KASIR & ANTI-FRAUD ===
 function shiftData(){
