@@ -469,15 +469,21 @@ function vSales(){
  const g=group({hari:10,bulan:7,tahun:4,minggu:10,custom:10}[per]);
  const ks=Object.keys(g).sort().reverse();
  const src=salesByFilter();
- const totalOmzet=src.reduce((a,s)=>a+s.total,0);
 
+ const latestKey=ks[0];
+ const latestData=latestKey?g[latestKey]:{n:0,t:0,i:0};
+
+ const isCustom=per==='custom';
  const omzetTitle={
-  hari:'Total omset per hari',
-  minggu:'Total omset per minggu',
-  bulan:'Total omset per bulan',
-  tahun:'Total omset per tahun',
+  hari:latestKey?`Total omset (${latestKey})`:'Total omset per hari',
+  minggu:latestKey?`Total omset (${latestKey})`:'Total omset per minggu',
+  bulan:latestKey?`Total omset (${latestKey})`:'Total omset per bulan',
+  tahun:latestKey?`Total omset (${latestKey})`:'Total omset per tahun',
   custom:'Total omset custom date'
  }[per]||'Total omset';
+
+ const shownOmzet=isCustom?src.reduce((a,s)=>a+s.total,0):latestData.t;
+ const shownCount=isCustom?src.length:latestData.n;
 
  const by={};
  src.forEach(s=>{
@@ -495,15 +501,14 @@ function vSales(){
   ['custom','Custom date']
  ];
 
- const customBox=per==='custom'?`<div class="cd"><b>Rentang Tanggal (Custom date)</b><div style="margin-top:8px;display:grid;grid-template-columns:1fr 1fr;gap:8px"><div><label class="m">Dari tanggal</label><input type="date" value="${esc(cFrom)}" onchange="cFrom=this.value;render()"></div><div><label class="m">Sampai tanggal</label><input type="date" value="${esc(cTo)}" onchange="cTo=this.value;render()"></div></div>${(cFrom||cTo)?`<button class="b s" onclick="cFrom='';cTo='';render()">Reset tanggal</button>`:''}</div>`:'';
+ const customBox=isCustom?`<div class="cd"><b>Rentang Tanggal (Custom date)</b><div style="margin-top:8px;display:grid;grid-template-columns:1fr 1fr;gap:8px"><div><label class="m">Dari tanggal</label><input type="date" value="${esc(cFrom)}" onchange="cFrom=this.value;render()"></div><div><label class="m">Sampai tanggal</label><input type="date" value="${esc(cTo)}" onchange="cTo=this.value;render()"></div></div>${(cFrom||cTo)?`<button class="b s" onclick="cFrom='';cTo='';render()">Reset tanggal</button>`:''}</div>`:'';
 
  return `<div>${chips.map(([k,l])=>`<span class="chip ${per==k?'on':''}" onclick="per='${k}';render()">${l}</span>`).join('')}</div>`+
  customBox+
- `<div class="cd"><div class="m">${omzetTitle}</div><div class="v">${rp(totalOmzet)}</div><div class="m">${src.length} transaksi</div></div>`+
+ `<div class="cd"><div class="m">${omzetTitle}</div><div class="v">${rp(shownOmzet)}</div><div class="m">${shownCount} transaksi</div></div>`+
  `<div class="cd">${ks.map(k=>`<div class="r it"><div><b>${esc(k)}</b><div class="m">${g[k].n} transaksi · ${g[k].i} item</div></div><b>${rp(g[k].t)}</b></div>`).join('')||'<div class="m">Belum ada penjualan.</div>'}</div>`+
  `<div class="cd"><b>Metode pembayaran</b>${Object.entries(by).sort((a,b)=>b[1].amt-a[1].amt).map(([k,v])=>`<div class="r m" style="margin-top:6px"><span><b>${esc(k)}</b> · ${v.cnt} transaksi</span><b>${rp(v.amt)}</b></div>`).join('')||'<div class="m" style="margin-top:6px">-</div>'}</div>`;
 }
-
 // === FITUR CLOSING KASIR & ANTI-FRAUD ===
 function shiftData(){
  if(!S.cl)S.cl=[];
