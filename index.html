@@ -200,7 +200,7 @@ const dk=t=>{const d=new Date(t),z=n=>String(n).padStart(2,'0');return d.getFull
 const fd=t=>new Date(t).toLocaleString('id-ID',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
 const NAV=[['dash','▦','Dasbor'],['sales','🏷','Penjualan'],['closing','🔒','Closing Kasir'],['products','📦','Produk'],['customers','👥','Pelanggan'],['orders','🧾','Pesanan'],['reports','📈','Laporan'],['returns','↩️','Retur'],['discounts','🏷️','Diskon'],['users','👤','Pengguna'],['settings','⚙️','Pengaturan']];
 const PAYS={'Tunai':['Tunai'],'Digital':['QRIS','GoPay','OVO','DANA','ShopeePay','LinkAja'],'Bank':['Transfer Bank','Kartu Debit','Kartu Kredit','Virtual Account'],'Lainnya':['Utang / Bon','Voucher']};
-let pg='dash',cart={},q='',cat='Semua',cust='',dsc='',note='',showN=false,redeem=false,pay='Tunai',cash='',per='hari',cFrom='',cTo='',salesDetailKey='',pt='list',flt='all',editId=null,armed='',tempImg='';
+let pg='dash',cart={},q='',cat='Semua',cust='',dsc='',note='',showN=false,redeem=false,pay='Tunai',cash='',per='hari',cFrom='',cTo='',pickedKey='',salesDetailKey='',pt='list',flt='all',editId=null,armed='',tempImg='';
 let clModal='',clActual='',clNote='',csMsgs=[{from:'bot',text:'Halo! Saya Asisten CS PosyMart. Ada yang bisa saya bantu seputar cara transaksi, scan barcode, closing kasir anti-fraud, upload foto produk, retur, atau pengaturan toko?'}];
 let scanStream=null,scanTimer=null,scanTarget='cart';
 const live=()=>S.s.filter(s=>!s.ret);
@@ -496,28 +496,35 @@ function openSalesDetail(k){
  window.scrollTo(0,0);
 }
 
+function selectSalesRow(k){
+ pickedKey=(pickedKey===k)?'':k;
+ render();
+}
+
 function vSales(){
  const g=group({hari:10,bulan:7,tahun:4,minggu:10,custom:10}[per]);
  const ks=Object.keys(g).sort().reverse();
  const src=salesByFilter();
 
- const latestKey=ks[0];
- const latestData=latestKey?g[latestKey]:{n:0,t:0,i:0};
+ const activeKey=(pickedKey && g[pickedKey])?pickedKey:'';
+ const activeRow=activeKey?g[activeKey]:null;
 
- const isCustom=per==='custom';
- const omzetTitle={
-  hari:latestKey?`Total omset (${latestKey})`:'Total omset per hari',
-  minggu:latestKey?`Total omset (${latestKey})`:'Total omset per minggu',
-  bulan:latestKey?`Total omset (${latestKey})`:'Total omset per bulan',
-  tahun:latestKey?`Total omset (${latestKey})`:'Total omset per tahun',
-  custom:'Total omset custom date'
- }[per]||'Total omset';
+ const summaryTitle=activeKey
+  ?`Total penjualan (${activeKey})`
+  :'Total seluruh penjualan';
+ const summaryTotal=activeRow
+  ?activeRow.t
+  :src.reduce((a,s)=>a+s.total,0);
+ const summaryCount=activeRow
+  ?`${activeRow.n} transaksi · ${activeRow.i} item`
+  :`${src.length} transaksi`;
 
- const shownOmzet=isCustom?src.reduce((a,s)=>a+s.total,0):latestData.t;
- const shownCount=isCustom?src.length:latestData.n;
+ const detailSrc=activeKey
+  ?src.filter(s=>salesKeyForPeriod(s.ts)===activeKey)
+  :src;
 
  const by={};
- src.forEach(s=>{
+ detailSrc.forEach(s=>{
   const m=s.pay||'Lainnya';
   by[m]=by[m]||{cnt:0,amt:0};
   by[m].cnt++;
@@ -532,12 +539,18 @@ function vSales(){
   ['custom','Custom date']
  ];
 
- const customBox=isCustom?`<div class="cd"><b>Rentang Tanggal (Custom date)</b><div style="margin-top:8px;display:grid;grid-template-columns:1fr 1fr;gap:8px"><div><label class="m">Dari tanggal</label><input type="date" value="${esc(cFrom)}" onchange="cFrom=this.value;render()"></div><div><label class="m">Sampai tanggal</label><input type="date" value="${esc(cTo)}" onchange="cTo=this.value;render()"></div></div>${(cFrom||cTo)?`<button class="b s" onclick="cFrom='';cTo='';render()">Reset tanggal</button>`:''}</div>`:'';
+ const customBox=per==='custom'?`<div class="cd"><b>Rentang Tanggal (Custom date)</b><div style="margin-top:8px;display:grid;grid-template-columns:1fr 1fr;gap:8px"><div><label class="m">Dari tanggal</label><input type="date" value="${esc(cFrom)}" onchange="cFrom=this.value;pickedKey='';render()"></div><div><label class="m">Sampai tanggal</label><input type="date" value="${esc(cTo)}" onchange="cTo=this.value;pickedKey='';render()"></div></div>${(cFrom||cTo)?`<button class="b s" onclick="cFrom='';cTo='';pickedKey='';render()">Reset tanggal</button>`:''}</div>`:'';
 
- return `<div>${chips.map(([k,l])=>`<span class="chip ${per==k?'on':''}" onclick="per='${k}';render()">${l}</span>`).join('')}</div>`+
+ return `<div>${chips.map(([k,l])=>`<span class="chip ${per==k?'on':''}" onclick="per='${k}';pickedKey='';render()">${l}</span>`).join('')}</div>`+
  customBox+
- `<div class="cd"><div class="m">${omzetTitle}</div><div class="v">${rp(shownOmzet)}</div><div class="m">${shownCount} transaksi</div></div>`+
- `<div class="cd">${ks.map(k=>`<div class="r it"><div><b>${esc(k)}</b><div class="m">${g[k].n} transaksi · ${g[k].i} item</div></div><b>${rp(g[k].t)}</b></div>`).join('')||'<div class="m">Belum ada penjualan.</div>'}</div>`+
+ `<div class="cd"><div class="r"><div class="m">${esc(summaryTitle)}</div>${activeKey?`<button class="b s" style="padding:4px 8px;font-size:11px" onclick="pickedKey='';render()">Semua</button>`:''}</div><div class="v">${rp(summaryTotal)}</div><div class="m">${esc(summaryCount)}</div></div>`+
+ `<div class="cd">${ks.map(k=>{
+  const kasirList=[...g[k].cashiers].join(', ')||'-';
+  const custList=[...g[k].customers].join(', ')||'Umum';
+  const isPicked=(activeKey===k);
+  const safeKey=esc(k).replace(/'/g,"\\'");
+  return `<div class="r it" style="cursor:pointer;${isPicked?'background:var(--pl);border-radius:10px;padding-left:8px;padding-right:8px':''}" onclick="selectSalesRow('${safeKey}')"><div><b>${esc(k)}</b><div class="m">${g[k].n} transaksi · ${g[k].i} item</div><div class="m">Kasir: ${esc(kasirList)} · Pelanggan: ${esc(custList)}</div></div><div style="text-align:right"><b>${rp(g[k].t)}</b><div class="m">${isPicked?'Terpilih · ':''}<a href="javascript:void(0)" style="color:var(--pd);text-decoration:none" onclick="event.stopPropagation();openSalesDetail('${safeKey}')">Detail ›</a></div></div></div>`;
+ }).join('')||'<div class="m">Belum ada penjualan.</div>'}</div>`+
  `<div class="cd"><b>Metode pembayaran</b>${Object.entries(by).sort((a,b)=>b[1].amt-a[1].amt).map(([k,v])=>`<div class="r m" style="margin-top:6px"><span><b>${esc(k)}</b> · ${v.cnt} transaksi</span><b>${rp(v.amt)}</b></div>`).join('')||'<div class="m" style="margin-top:6px">-</div>'}</div>`;
 }
 
