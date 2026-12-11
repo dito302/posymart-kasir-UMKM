@@ -68,7 +68,14 @@ input,select,textarea{width:100%;padding:10px;border:1px solid var(--br);border-
 @media(max-width:900px){
 .sb{position:fixed;left:-230px;top:0;bottom:0;transition:left .2s}.sb.open{left:0}.ov.open{display:block;position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:15}
 .mb{display:block}.st{grid-template-columns:1fr 1fr}.pos{grid-template-columns:1fr}.pos .sale{order:2}.srch{display:none}.mn{padding:12px}}
-@media print{body *{visibility:hidden}#nota,#nota *{visibility:visible}#nota{position:absolute;left:0;top:0;width:58mm;border:0;font-size:11px}}
+@media print{
+  html,body{height:auto !important;overflow:visible !important;background:#fff !important}
+  body *{visibility:hidden}
+  #nota,#nota *{visibility:visible}
+  #nota{position:static !important;width:100% !important;max-width:58mm !important;margin:0 auto !important;padding:4mm !important;border:0 !important;background:#fff !important;color:#111 !important;font-size:11px !important;line-height:1.35 !important}
+  .nota-head{text-align:center !important;margin-bottom:6px !important}
+  .nota-logo{width:48px !important;height:48px !important;border-radius:50% !important;object-fit:cover !important;display:block !important;margin:0 auto 4px !important}
+}
 :root{
   --ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-snappy: cubic-bezier(0.2, 0.8, 0.2, 1);
