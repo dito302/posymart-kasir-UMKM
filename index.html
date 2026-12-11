@@ -829,7 +829,7 @@ function toggleVarMode(on){
   varRows=fromText.length?fromText:[{label:'',stock:baseS,price:baseP,barcode:baseB}];
  }
  render();
-}}
+}
 
 let tempName='',tempPrice='',tempBarcode='',tempCat='',tempEmoji='';
 
@@ -1165,5 +1165,5 @@ function demo(){const keepU=S&&S.u&&S.u.some(u=>u.h)?S.u:null;
   its.forEach(i=>S.m.push({ts:t.getTime(),name:i.name,type:'out',qty:i.qty,note:'Penjualan #'+S.n}))}}
  S.p.forEach((p,i)=>p.stock=i%5==3?3:20+(i*7)%30);if(keepU)S.u=keepU;save();render();
 }
-if(!S)demo();else render();
+try{if(!S)demo();else render();}catch(err){console.error(err);document.body.innerHTML='<div style="padding:20px;font-family:sans-serif"><b>Terjadi kesalahan memuat tampilan:</b><pre style="white-space:pre-wrap;color:#b91c1c">'+(err&&err.message?err.message:err)+'</pre></div>';}
 </script></body></html>
