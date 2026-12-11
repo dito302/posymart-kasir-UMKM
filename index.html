@@ -945,6 +945,61 @@ function saveP(){
  }
  save();render();
 }
+function saveWarehouseMove(){
+ const pid=$('#wh_p')?.value||'';
+ const type=$('#wh_t')?.value||'in';
+ const qty=parseInt($('#wh_q')?.value,10)||0;
+ const note=($('#wh_n')?.value||'').trim();
+ const p=P(pid);
+ if(!p||!(qty>0)){alert('Pilih produk dan isi jumlah stok yang valid');return}
+ if(type==='out' && qty>(p.stock||0)){alert('Stok keluar melebihi stok tersedia ('+(p.stock||0)+')');return}
+ p.stock=Math.max(0,(p.stock||0)+(type==='in'?qty:-qty));
+ if(type==='out' && Array.isArray(p.variants) && p.variants.length){
+  let rem=qty;
+  for(const v of p.variants){
+   if(rem<=0)break;
+   const vs=Math.max(0,parseInt(v.stock,10)||0);
+   const take=Math.min(vs,rem);
+   v.stock=vs-take;
+   rem-=take;
+  }
+ }else if(type==='in' && Array.isArray(p.variants) && p.variants.length){
+  p.variants[0].stock=Math.max(0,parseInt(p.variants[0].stock,10)||0)+qty;
+ }
+ S.m.push({ts:Date.now(),name:p.name,type:type,qty:qty,note:note||(type==='in'?'Stok masuk gudang':'Stok keluar gudang')});
+ save();
+ whTab='hist';
+ render();
+}
+
+function vWarehouse(){
+ const whTabs=`<div class="tabs">${[['list','Daftar Produk Gudang'],['in','Catat Stok Masuk'],['out','Catat Stok Keluar'],['hist','Riwayat Barang']].map(([k,l])=>`<button class="tab ${whTab==k?'on':''}" onclick="whTab='${k}';render()">${l}</button>`).join('')}</div>`;
+ if(whTab==='list'){
+  return whTabs+`<div class="cd"><b>Rincian Produk di Gudang (${S.p.length})</b><div class="m" style="margin-top:4px">Semua produk yang ditambahkan otomatis terurai beserta stok dan variannya.</div>`+
+  (S.p.map(x=>{
+   const varsHtml=(Array.isArray(x.variants)&&x.variants.length)
+    ?`<div style="margin-top:6px;padding-left:8px;border-left:2px solid var(--pr)">`+x.variants.map(v=>`<div class="m">• <b>${esc(v.label)}</b> · stok <b>${esc(v.stock??0)}</b> · ${rp(v.price||x.price)}${v.barcode?` · barcode ${esc(v.barcode)}`:''}</div>`).join('')+`</div>`
+    :'';
+   return `<div class="r it" style="align-items:flex-start"><div class="r" style="gap:10px;justify-content:flex-start;align-items:flex-start"><div class="th">${pThumb(x)}</div><div><b>${esc(x.name)}</b><div class="m">${esc(x.cat)} · ${rp(x.price)}${x.barcode?' · barcode '+esc(x.barcode):''}</div>${varsHtml}</div></div><div style="text-align:right"><b>Stok ${esc(x.stock??0)}</b></div></div>`;
+  }).join('')||'<div class="m" style="margin-top:8px">Belum ada produk di gudang.</div>')+`</div>`;
+ }
+ if(whTab==='in' || whTab==='out'){
+  const isIn=whTab==='in';
+  return whTabs+`<div class="cd"><b>${isIn?'Catat Stok Masuk':'Catat Stok Keluar'}</b><div style="margin-top:10px">
+   <label class="m" style="display:block;margin-bottom:4px">Pilih produk</label>
+   <select id="wh_p">${S.p.map(x=>`<option value="${x.id}">${esc(x.name)} (stok saat ini: ${x.stock??0})</option>`).join('')}</select>
+   <input id="wh_t" type="hidden" value="${isIn?'in':'out'}">
+   <label class="m" style="display:block;margin-bottom:4px">Jumlah stok</label>
+   <input id="wh_q" type="number" min="1" inputmode="numeric" placeholder="Masukkan jumlah stok">
+   <label class="m" style="display:block;margin-bottom:4px">Catatan (opsional)</label>
+   <input id="wh_n" placeholder="${isIn?'Mis. Restock dari supplier':'Mis. Barang rusak / terpakai'}">
+   <button class="b" onclick="saveWarehouseMove()">${isIn?'Simpan Stok Masuk':'Simpan Stok Keluar'}</button>
+  </div></div>`;
+ }
+ const histRows=[...(S.m||[])].reverse();
+ return whTabs+`<div class="cd"><b>Riwayat Barang</b><div class="m" style="margin-top:4px">Tanggal, waktu, nama produk, dan pergerakan stok.</div>`+
+ (histRows.map(m=>`<div class="r it"><div><b>${esc(m.name)}</b><div class="m">${esc(fd(m.ts))} · ${esc(m.note||'-')}</div></div><div style="text-align:right"><b class="${m.type=='in'?'ok':'no'}">${m.type=='in'?'+':'−'}${esc(m.qty)}</b><div class="m">${m.type=='in'?'Stok masuk':'Stok keluar'}</div></div></div>`).join('')||'<div class="m" style="margin-top:8px">Belum ada riwayat barang.</div>')+`</div>`;
+}
 function saveM(){
  const p=P($('#sp').value),t=$('#st').value,n=+$('#sn2').value;if(!p||!(n>0)){alert('Pilih produk dan isi jumlah');return}
  if(t=='out'&&n>p.stock){alert('Stok tidak cukup');return}
