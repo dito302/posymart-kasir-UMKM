@@ -186,6 +186,7 @@ const $=s=>document.querySelector(s),rp=n=>'Rp'+Math.round(n).toLocaleString('id
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 let S=null;try{S=JSON.parse(localStorage.getItem('posy2'))}catch(e){}
 if(S&&!S.cl)S.cl=[];
+  if(S&&!S.c)S.c=[];
 const save=()=>{try{localStorage.setItem('posy2',JSON.stringify(S))}catch(e){alert('Penyimpanan penuh! Gunakan ukuran gambar lebih kecil.')}};
 const SHEET_URL = 'https://script.google.com/macros/s/AKfycbxrPfjDvL1azIdWOZriceUmIFaEcDaxWbB9dJ11eZKtNOoxF6ZC_Ab2bbnSp83A4QIu/exec';
 const sheetQueueKey = 'posy2_sheet_q';
@@ -472,15 +473,29 @@ function custPickerHtml(){
  });
  return `<div style="margin-top:10px;position:relative">
   <div class="r" style="gap:6px;margin-bottom:6px">
-   <input id="custSearch" style="margin:0;flex:1" placeholder="Ketik nama atau no. WA pelanggan..." value="${esc(custQ)}" onfocus="custOpen=true;if(!this.dataset.opened){this.dataset.opened='1';render();setTimeout(()=>{const e=document.getElementById('custSearch');if(e){e.focus();const l=e.value.length;e.setSelectionRange(l,l);}},0)}" oninput="custQ=this.value;custOpen=true;render();setTimeout(()=>{const e=document.getElementById('custSearch');if(e){e.focus();const l=e.value.length;e.setSelectionRange(l,l);}},0)">
+   <input id="custSearch" style="margin:0;flex:1" placeholder="Ketik nama atau no. WA pelanggan..." value="${esc(custQ)}" onfocus="custOpen=true;const d=document.getElementById('custDrop');if(d)d.style.display='block'" oninput="custQ=this.value;custOpen=true;filterCustList()">
    ${cust?`<button type="button" class="b s" style="padding:8px 10px;white-space:nowrap" onclick="selectCustomer('')">Umum</button>`:''}
   </div>
   <div class="m" style="margin-bottom:6px">${sel?`Terpilih: <b>${esc(sel.name)}</b> · ${tier(sel)} · ${sel.pts} poin${sel.phone?' · '+esc(sel.phone):''}`:'Mode: <b>Pelanggan umum (non-member)</b> — ketik nama/WA untuk cari member'}</div>
-  ${custOpen?`<div style="border:1px solid var(--br);border-radius:10px;background:var(--cd);max-height:180px;overflow-y:auto;padding:4px">
+  <div id="custDrop" style="display:${custOpen?'block':'none'};border:1px solid var(--br);border-radius:10px;background:var(--cd);max-height:180px;overflow-y:auto;padding:4px">
    <div class="r it" style="padding:8px;cursor:pointer" onclick="selectCustomer('')"><div><b>Pelanggan umum (non-member)</b><div class="m">Transaksi tanpa poin member</div></div><span class="tg">Umum</span></div>
    ${matches.map(x=>`<div class="r it" style="padding:8px;cursor:pointer" onclick="selectCustomer('${x.id}')"><div><b>${esc(x.name)}</b> <span class="tg">${tier(x)}</span><div class="m">${esc(x.phone||'Tanpa no. WA')} · ${x.pts} poin</div></div><span class="b s" style="padding:4px 8px;font-size:12px">Pilih</span></div>`).join('')||'<div class="m" style="padding:10px;text-align:center">Pelanggan tidak ditemukan. Cek ejaan nama atau nomor WA.</div>'}
-  </div>`:''}
+  </div>
  </div>`;
+}
+function filterCustList(){
+ const inp=document.getElementById('custSearch');
+ const drop=document.getElementById('custDrop');
+ if(!inp||!drop)return;
+ custQ=inp.value;
+ const ql=String(custQ||'').trim().toLowerCase();
+ const matches=S.c.filter(x=>{
+  if(!ql)return true;
+  return String(x.name||'').toLowerCase().includes(ql)||String(x.phone||'').toLowerCase().includes(ql);
+ });
+ drop.style.display='block';
+ drop.innerHTML=`<div class="r it" style="padding:8px;cursor:pointer" onclick="selectCustomer('')"><div><b>Pelanggan umum (non-member)</b><div class="m">Transaksi tanpa poin member</div></div><span class="tg">Umum</span></div>`+
+ (matches.map(x=>`<div class="r it" style="padding:8px;cursor:pointer" onclick="selectCustomer('${x.id}')"><div><b>${esc(x.name)}</b> <span class="tg">${tier(x)}</span><div class="m">${esc(x.phone||'Tanpa no. WA')} · ${x.pts} poin</div></div><span class="b s" style="padding:4px 8px;font-size:12px">Pilih</span></div>`).join('')||'<div class="m" style="padding:10px;text-align:center">Pelanggan tidak ditemukan. Cek ejaan nama atau nomor WA.</div>');
 }
   function vDash(){
  const t0=dk(Date.now()),t1=dk(Date.now()-864e5),A=live().filter(s=>dk(s.ts)==t0),B=live().filter(s=>dk(s.ts)==t1);
