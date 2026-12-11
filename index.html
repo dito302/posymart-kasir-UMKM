@@ -607,13 +607,15 @@ function applyAppTheme(hex){
 const nbtn=()=>`<div class="r"><button class="b" style="flex:1" onclick="window.print()">🖨 Cetak Nota</button><button class="b s" onclick="cp()">Salin</button><button class="b s" onclick="closeM()">Tutup</button></div><div class="m" style="margin-top:8px">Jika Cetak tidak bereaksi, gunakan Export → PDF di halaman artifact, atau Salin nota ke aplikasi printer thermal / WhatsApp.</div>`;
 function notaHeadHtml(){
  const logo=S.cfg.logo?`<img src="${S.cfg.logo}" class="nota-logo" alt="Logo">`:'';
- return `<div class="nota-head">${logo}</div>`;
+ const name=S.cfg.store?`<div style="font-weight:700;margin-top:2px">${esc(S.cfg.store.toUpperCase())}</div>`:'';
+ return `<div class="nota-head">${logo}${name}</div>`;
 }
 function notaText(s){
  const l=(a,b)=>a+' '.repeat(Math.max(1,32-a.length-b.length))+b,n=x=>Math.round(x).toLocaleString('id-ID');
- const hdr=[
-  ...(S.cfg.addr?[S.cfg.addr]:[]),
-  ...(S.cfg.phone?['Telp/WA: '+S.cfg.phone]:[]),
+const hdr=[
+ ...(S.cfg.store?[S.cfg.store.toUpperCase()]:[]),
+ ...(S.cfg.addr?[S.cfg.addr]:[]),
+ ...(S.cfg.phone?['Telp/WA: '+S.cfg.phone]:[]),
   fd(s.ts),
   'No: #'+s.id
  ];
