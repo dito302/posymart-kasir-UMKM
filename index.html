@@ -200,7 +200,7 @@ const dk=t=>{const d=new Date(t),z=n=>String(n).padStart(2,'0');return d.getFull
 const fd=t=>new Date(t).toLocaleString('id-ID',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
 const NAV=[['dash','▦','Dasbor'],['sales','🏷','Penjualan'],['closing','🔒','Closing Kasir'],['products','📦','Produk'],['customers','👥','Pelanggan'],['orders','🧾','Pesanan'],['reports','📈','Laporan'],['returns','↩️','Retur'],['discounts','🏷️','Diskon'],['users','👤','Pengguna'],['settings','⚙️','Pengaturan']];
 const PAYS={'Tunai':['Tunai'],'Digital':['QRIS','GoPay','OVO','DANA','ShopeePay','LinkAja'],'Bank':['Transfer Bank','Kartu Debit','Kartu Kredit','Virtual Account'],'Lainnya':['Utang / Bon','Voucher']};
-let pg='dash',cart={},q='',cat='Semua',cust='',dsc='',note='',showN=false,redeem=false,pay='Tunai',cash='',per='hari',cFrom='',cTo='',pickedKey='',salesDetailKey='',pt='list',flt='all',editId=null,armed='',tempImg='';
+let pg='dash',cart={},q='',cat='Semua',cust='',dsc='',note='',showN=false,redeem=false,pay='Tunai',cash='',per='hari',cFrom='',cTo='',pickedKey='',salesDetailKey='',pt='list',flt='all',editId=null,armed='',tempImg='',tempVars='',tempOpts='';
 let clModal='',clActual='',clNote='',csMsgs=[{from:'bot',text:'Halo! Saya Asisten CS PosyMart. Ada yang bisa saya bantu seputar cara transaksi, scan barcode, closing kasir anti-fraud, upload foto produk, retur, atau pengaturan toko?'}];
 let scanStream=null,scanTimer=null,scanTarget='cart';
 const live=()=>S.s.filter(s=>!s.ret);
@@ -254,8 +254,49 @@ function head(){
 function bell(){const l=S.p.filter(p=>p.stock<=5);modal(`<b>Notifikasi stok</b><div style="margin-top:8px">${l.length?l.map(p=>`<div class="r it"><span style="display:flex;align-items:center;gap:8px"><span class="th" style="width:26px;height:26px;font-size:15px">${pThumb(p)}</span>${esc(p.name)}</span><b class="no">sisa ${p.stock}</b></div>`).join(''):'<div class="m">Semua stok aman.</div>'}</div><button class="b g" style="width:100%;margin-top:10px" onclick="closeM()">Tutup</button>`)}
 const pc=(a,b)=>b?(a-b)/b*100:null;
 const dl=(d,t)=>d===null?`<span class="m">${t}</span>`:`<span class="${d>=0?'up':'dn'}">${d>=0?'▲':'▼'} ${Math.abs(d).toFixed(1)}% dari kemarin</span>`;
+let selVarIdx=0, selOptVal='';
+
+function parseCartKey(ck){
+ const parts=String(ck).split('|');
+ const pid=Number(parts[0]);
+ const vIdx=parts[1]!==undefined && parts[1]!==''?Number(parts[1]):null;
+ const opt=parts[2]||'';
+ const p=P(pid);
+ const v=(p&&Array.isArray(p.variants)&&vIdx!==null&&p.variants[vIdx])?p.variants[vIdx]:null;
+ const unitPrice=v?v.price:(p?p.price:0);
+ const labelParts=[];
+ if(v)labelParts.push(v.label);
+ if(opt)labelParts.push(opt);
+ const fullName=p?(p.name+(labelParts.length?` (${labelParts.join(' · ')})`:'')):'Produk';
+ return {pid,p,v,opt,unitPrice,fullName};
+}
+
+function addWithChoice(id,vIdx,opt){
+ const p=P(id);if(!p||p.stock<=0)return;
+ const curQty=Object.entries(cart).filter(([k])=>Number(String(k).split('|')[0])===Number(id)).reduce((a,[,n])=>a+n,0);
+ if(curQty>=p.stock){alert('Jumlah sudah mencapai batas stok '+p.name);return}
+ const hasVars=Array.isArray(p.variants)&&p.variants.length>0;
+ const ck=`${id}|${hasVars?(vIdx||0):''}|${opt||''}`;
+ cart[ck]=(cart[ck]||0)+1;
+ render();
+}
+
+function pickVariantModal(id){
+ const p=P(id);if(!p||p.stock<=0)return;
+ const vars=Array.isArray(p.variants)?p.variants:[];
+ const opts=Array.isArray(p.options)?p.options:[];
+ if(!vars.length && !opts.length){addWithChoice(id,null,'');return;}
+ selVarIdx=0;
+ selOptVal=opts[0]||'';
+ const renderPick=()=>modal(`<b>Pilih Variasi — ${esc(p.name)}</b><div class="m" style="margin-top:4px">Stok tersedia: ${p.stock}</div>`+
+  (vars.length?`<div style="margin-top:10px"><div class="m">Ukuran / Kemasan:</div>`+vars.map((v,i)=>`<span class="chip ${selVarIdx===i?'on':''}" onclick="selVarIdx=${i};(${renderPick.toString()})()">${esc(v.label)} · ${rp(v.price)}</span>`).join('')+`</div>`:'')+
+  (opts.length?`<div style="margin-top:10px"><div class="m">Pilihan Bentuk / Opsi:</div>`+opts.map(o=>`<span class="chip ${selOptVal===o?'on':''}" onclick="selOptVal='${esc(o).replace(/'/g,"\\'")}';(${renderPick.toString()})()">${esc(o)}</span>`).join('')+`</div>`:'')+
+  `<div class="r" style="margin-top:14px"><button class="b g" onclick="closeM()">Batal</button><button class="b" onclick="closeM();addWithChoice(${p.id},${vars.length?selVarIdx:null},'${esc(selOptVal).replace(/'/g,"\\'")}')">Masuk Keranjang</button></div>`);
+ renderPick();
+}
+
 function calc(){
- const sub=Object.entries(cart).reduce((a,[i,n])=>a+P(i).price*n,0),d=dsc?S.d.find(x=>x.id==dsc):null,c=cust?C(cust):null;
+ const sub=Object.entries(cart).reduce((a,[ck,n])=>a+parseCartKey(ck).unitPrice*n,0),d=dsc?S.d.find(x=>x.id==dsc):null,c=cust?C(cust):null;
  const dv=d?Math.round(sub*d.pct/100):0,rd=redeem&&c?Math.min(Math.floor(c.pts/100)*1e4,sub-dv):0,tx=Math.round((sub-dv-rd)*S.cfg.tax/100);
  return{sub,dv,rd,tx,total:sub-dv-rd+tx}
 }
@@ -379,7 +420,7 @@ function vDash(){
  return `<div class="st">${stat.map(s=>`<div class="cd"><div class="ic">${s[0]}</div><div><div class="m">${s[1]}</div><div class="v">${s[2]}</div>${s[3]}</div></div>`).join('')}</div>
  <div class="pos"><div class="cd sale"><div class="r"><b style="font-size:15px">Penjualan Saat Ini</b><span class="m">${ids.length} jenis</span></div>
  <select style="margin-top:10px" onchange="cust=this.value;redeem=false;render()"><option value="">Pelanggan umum (non-member)</option>${S.c.map(x=>`<option value="${x.id}" ${cust==x.id?'selected':''}>${esc(x.name)} · ${tier(x)} · ${x.pts} poin</option>`).join('')}</select>
- ${ids.length?ids.map(i=>{const p=P(i);return `<div class="it"><div class="th">${pThumb(p)}</div><div style="flex:1"><b>${esc(p.name)}</b><div class="m">${rp(p.price)}${p.barcode?' · '+esc(p.barcode):''}</div></div><div class="q"><button onclick="chg(${i},-1)">−</button>${cart[i]}<button onclick="chg(${i},1)">+</button></div><b style="min-width:70px;text-align:right">${rp(p.price*cart[i])}</b><span style="cursor:pointer" onclick="delete cart[${i}];render()">🗑</span></div>`}).join(''):'<div class="m" style="padding:22px 0;text-align:center">Keranjang kosong. Ketuk produk atau scan barcode kemasan.</div>'}
+ ${ids.length?ids.map(i=>{const info=parseCartKey(i),p=info.p,safeKey=esc(i).replace(/'/g,"\\'");return `<div class="it"><div class="th">${pThumb(p)}</div><div style="flex:1"><b>${esc(info.fullName)}</b><div class="m">${rp(info.unitPrice)}${p&&p.barcode?' · '+esc(p.barcode):''}</div></div><div class="q"><button onclick="chg('${safeKey}',-1)">−</button>${cart[i]}<button onclick="chg('${safeKey}',1)">+</button></div><b style="min-width:70px;text-align:right">${rp(info.unitPrice*cart[i])}</b><span style="cursor:pointer" onclick="delete cart['${safeKey}'];render()">🗑</span></div>`}).join(''):'<div class="m" style="padding:22px 0;text-align:center">Keranjang kosong. Ketuk produk atau scan barcode kemasan.</div>'}
  <div style="margin:10px 0">${showN?`<input placeholder="Catatan pesanan..." value="${esc(note)}" oninput="note=this.value">`:`<button class="tab" onclick="showN=true;render()">+ Tambah Catatan</button>`}</div>
  <div class="r m"><span>Subtotal</span><span>${rp(k.sub)}</span></div>
  <div class="r" style="margin:6px 0"><select style="margin:0;width:60%" onchange="dsc=this.value;render()"><option value="">Tanpa diskon</option>${S.d.map(x=>`<option value="${x.id}" ${dsc==x.id?'selected':''}>${esc(x.name)} (${x.pct}%)</option>`).join('')}</select><span class="m">${k.dv?'−'+rp(k.dv):''}</span></div>
@@ -390,8 +431,22 @@ function vDash(){
  <div class="cd"><div class="r" style="margin-bottom:10px"><div class="tabs" style="margin:0;flex:1">${cats.map(x=>`<button class="tab ${cat==x?'on':''}" onclick="cat='${x}';render()">${esc(x)}</button>`).join('')}</div><button class="b s" style="white-space:nowrap" onclick="openScanner('cart')">📷 Scan Produkmu</button></div>
  <div class="gr">${L.map(p=>`<div class="pc ${p.stock<=(cart[p.id]||0)?'o':''}" onclick="add(${p.id})"><div class="th">${pThumb(p)}</div><b style="font-size:13px">${esc(p.name)}</b><div class="m">${rp(p.price)}${p.stock<=5?' · sisa '+p.stock:''}</div>${p.barcode?`<div class="m" style="font-size:10px">▮ ${esc(p.barcode)}</div>`:''}<span class="pl">+</span></div>`).join('')||'<div class="m">Produk tidak ditemukan.</div>'}</div></div></div>`;
 }
-function add(id){if((cart[id]||0)>=P(id).stock)return;cart[id]=(cart[id]||0)+1;render()}
-function chg(id,d){cart[id]+=d;if(cart[id]<=0)delete cart[id];else if(cart[id]>P(id).stock)cart[id]=P(id).stock;render()}
+function add(id){
+ const p=P(id);if(!p||p.stock<=0)return;
+ if((Array.isArray(p.variants)&&p.variants.length)||(Array.isArray(p.options)&&p.options.length)){
+  pickVariantModal(id);return;
+ }
+ addWithChoice(id,null,'');
+}
+function chg(ck,d){
+ const info=parseCartKey(ck),p=info.p;
+ if(!p){delete cart[ck];render();return;}
+ const otherQty=Object.entries(cart).filter(([k])=>k!==ck && Number(String(k).split('|')[0])===p.id).reduce((a,[,n])=>a+n,0);
+ cart[ck]+=d;
+ if(cart[ck]<=0)delete cart[ck];
+ else if(cart[ck]+otherQty>p.stock)cart[ck]=Math.max(1,p.stock-otherQty);
+ render();
+}
 const modal=h=>{$('#mb').innerHTML=h;$('#modal').style.display='flex'},closeM=()=>{stopScanner();$('#modal').style.display='none'};
 $('#modal').onclick=e=>{if(e.target.id=='modal')closeM()};
 function openPay(){
@@ -404,7 +459,12 @@ function checkout(){
  const k=calc();if(!k.total&&!k.sub)return;
  if(pay=='Tunai'&&cash!==''&&(+cash)<k.total){alert('Uang kurang');return}
  const ts=Date.now(),id=++S.n,c=cust?C(cust):null;
- const items=Object.entries(cart).map(([i,n])=>{const p=P(i);p.stock-=n;S.m.push({ts,name:p.name,type:'out',qty:n,note:'Penjualan #'+id});return{id:p.id,name:p.name,price:p.price,qty:n}});
+ const items=Object.entries(cart).map(([ck,n])=>{
+  const info=parseCartKey(ck),p=info.p;
+  p.stock-=n;
+  S.m.push({ts,name:info.fullName,type:'out',qty:n,note:'Penjualan #'+id});
+  return{id:p.id,name:info.fullName,price:info.unitPrice,qty:n};
+ });
  const earn=Math.floor(k.total/1e4),s={id,ts,items,...k,pay,paid:pay=='Tunai'&&cash!==''?+cash:k.total,cust:c?c.id:null,custName:c?c.name:'',note,earn};
  if(c){c.pts=c.pts-Math.round(k.rd/1e4*100)+earn;c.spent+=k.total;c.visits=(c.visits||0)+1}
  S.s.push(s);save();backupSaleToSheet({
@@ -690,26 +750,77 @@ function handleImg(inp){
  };
  r.readAsDataURL(f);
 }
-function startEditP(id){
- editId=id;const p=P(id);tempImg=p&&p.img?p.img:'';render();$('#mn').scrollTop=0;
+function parseVariants(raw){
+ return String(raw||'').split(',').map(s=>s.trim()).filter(Boolean).map(part=>{
+  const idx=part.lastIndexOf(':');
+  if(idx>-1){
+   const lbl=part.slice(0,idx).trim()||'Varian';
+   const pr=Number(part.slice(idx+1).replace(/[^0-9]/g,''));
+   return {label:lbl,price:pr>0?pr:0};
+  }
+  return {label:part,price:0};
+ }).filter(v=>v.price>0);
 }
+function parseOptions(raw){
+ return String(raw||'').split(',').map(s=>s.trim()).filter(Boolean);
+}
+function formatVarsInput(arr){
+ return Array.isArray(arr)?arr.map(v=>`${v.label}:${v.price}`).join(', '):'';
+}
+function formatOptsInput(arr){
+ return Array.isArray(arr)?arr.join(', '):'';
+}
+
+function startEditP(id){
+ editId=id;const p=P(id);
+ tempImg=p&&p.img?p.img:'';
+ tempVars=p&&p.variants?formatVarsInput(p.variants):'';
+ tempOpts=p&&p.options?formatOptsInput(p.options):'';
+ render();$('#mn').scrollTop=0;
+}
+
 function vProd(){
  const e=editId?P(editId):null,L=S.m.filter(m=>flt=='all'||m.type==flt).slice(-60).reverse();
  const prevHtml=tempImg?`<img src="${tempImg}" alt="Preview">`:esc(e?e.emoji:'📦');
  const tabs=`<div class="tabs">${[['list','Daftar Produk'],['stock','Stok Masuk/Keluar'],['hist','Riwayat Barang']].map(([k,l])=>`<button class="tab ${pt==k?'on':''}" onclick="pt='${k}';render()">${l}</button>`).join('')}</div>`;
  if(pt=='list')return tabs+`<div class="cd"><b>${e?'Ubah produk':'Tambah produk'}</b><div style="margin-top:8px">
- <input id="pn" placeholder="Nama produk" value="${e?esc(e.name):''}">
+ <input id="pn" placeholder="Nama produk (mis. Kopi Robusta)" value="${e?esc(e.name):''}">
  <div class="r" style="align-items:flex-start"><input id="pb" style="margin:0" placeholder="Barcode / SKU kemasan (opsional)" value="${e&&e.barcode?esc(e.barcode):''}"><button type="button" class="b s" style="white-space:nowrap;padding:9px 12px" onclick="openScanner('product')">📷 Scan</button></div>
  <div style="height:8px"></div>
- <input id="pp" type="number" inputmode="numeric" placeholder="Harga (Rp)" value="${e?e.price:''}">
+ <input id="pp" type="number" inputmode="numeric" placeholder="Harga dasar (Rp) - dipakai jika tanpa variasi" value="${e?e.price:''}">
+ <input id="pv" placeholder="Variasi & harga (mis. 100 gram:12000, 300 gram:30000)" value="${esc(tempVars)}" oninput="tempVars=this.value">
+ <input id="po" placeholder="Pilihan bentuk/opsi (mis. Bubuk, Kasar, Biji)" value="${esc(tempOpts)}" oninput="tempOpts=this.value">
  <input id="pk" placeholder="Kategori (mis. Kopi)" value="${e?esc(e.cat):''}">
  <div class="upbox"><div class="upprev">${prevHtml}</div><div style="flex:1"><b style="font-size:13px">Foto / Logo Produk</b><div class="m" style="margin-bottom:6px">Upload gambar dari galeri/komputer (otomatis dikompres)</div><input type="file" accept="image/*" style="margin:0;padding:6px;font-size:12px" onchange="handleImg(this)">${tempImg?`<button type="button" class="b s" style="margin-top:6px" onclick="tempImg='';render()">Hapus Foto</button>`:''}</div></div>
  <input id="pe" placeholder="Atau gunakan Emoji produk (mis. ☕)" value="${e?esc(e.emoji):''}">
  ${e?'':'<input id="ps" type="number" inputmode="numeric" placeholder="Stok awal">'}
- <button class="b" onclick="saveP()">${e?'Simpan':'Tambah'}</button> ${e?'<button class="b g" onclick="editId=null;tempImg=\'\';render()">Batal</button>':''}</div></div>`+
- S.p.map(x=>`<div class="cd r"><div class="r" style="gap:10px;justify-content:flex-start"><div class="th">${pThumb(x)}</div><div><b>${esc(x.name)}</b><div class="m">${esc(x.cat)} · ${rp(x.price)} · stok ${x.stock}${x.barcode?' · ▮ '+esc(x.barcode):''}</div></div></div><div><button class="b s" onclick="startEditP(${x.id})">Ubah</button> <button class="b s" onclick="ask('p${x.id}',()=>{S.p=S.p.filter(y=>y.id!=${x.id});delete cart[${x.id}];save();render()})">${armed=='p'+x.id?'Yakin?':'Hapus'}</button></div></div>`).join('');
+ <button class="b" onclick="saveP()">${e?'Simpan':'Tambah'}</button> ${e?'<button class="b g" onclick="editId=null;tempImg=\'\';tempVars=\'\';tempOpts=\'\';render()">Batal</button>':''}</div></div>`+
+ S.p.map(x=>{
+  const vTxt=x.variants&&x.variants.length?' · '+x.variants.map(v=>`${v.label} ${rp(v.price)}`).join(', '):'';
+  const oTxt=x.options&&x.options.length?' · ['+x.options.join('/')+']':'';
+  return `<div class="cd r"><div class="r" style="gap:10px;justify-content:flex-start"><div class="th">${pThumb(x)}</div><div><b>${esc(x.name)}</b><div class="m">${esc(x.cat)} · ${rp(x.price)} · stok ${x.stock}${esc(vTxt)}${esc(oTxt)}${x.barcode?' · ▮ '+esc(x.barcode):''}</div></div></div><div><button class="b s" onclick="startEditP(${x.id})">Ubah</button> <button class="b s" onclick="ask('p${x.id}',()=>{S.p=S.p.filter(y=>y.id!=${x.id});delete cart[${x.id}];save();render()})">${armed=='p'+x.id?'Yakin?':'Hapus'}</button></div></div>`;
+ }).join('');
  if(pt=='stock')return tabs+`<div class="cd"><b>Catat barang masuk / keluar</b><div style="margin-top:8px"><select id="sp">${S.p.map(x=>`<option value="${x.id}">${esc(x.name)} (stok ${x.stock})</option>`).join('')}</select><select id="st"><option value="in">Barang masuk (restock)</option><option value="out">Barang keluar (rusak/hilang/dipakai)</option></select><input id="sn2" type="number" inputmode="numeric" placeholder="Jumlah"><input id="so" placeholder="Catatan (opsional)"><button class="b" onclick="saveM()">Simpan</button></div></div>`;
  return tabs+`<div>${[['all','Semua'],['in','Masuk'],['out','Keluar']].map(([k,l])=>`<span class="chip ${flt==k?'on':''}" onclick="flt='${k}';render()">${l}</span>`).join('')}</div><div class="cd">${L.map(m=>`<div class="r it"><div><b>${esc(m.name)}</b><div class="m">${fd(m.ts)} · ${esc(m.note||'-')}</div></div><b class="${m.type=='in'?'ok':'no'}">${m.type=='in'?'+':'−'}${m.qty}</b></div>`).join('')||'<div class="m">Belum ada riwayat.</div>'}</div>`;
+}
+
+function saveP(){
+ const n=$('#pn').value.trim(),pr=$('#pp').value;
+ const vars=parseVariants($('#pv')?$('#pv').value:tempVars);
+ const opts=parseOptions($('#po')?$('#po').value:tempOpts);
+ const basePrice=(+pr>0)?+pr:(vars[0]?vars[0].price:0);
+ if(!n||!(basePrice>0)){alert('Isi nama produk serta harga (atau isi variasi dengan harga)');return}
+ const ct=$('#pk').value.trim()||'Umum',em=$('#pe').value.trim()||'📦',bc=($('#pb')?$('#pb').value.trim():'');
+ if(editId){
+  Object.assign(P(editId),{name:n,price:basePrice,cat:ct,emoji:em,barcode:bc,img:tempImg||'',variants:vars,options:opts});
+  editId=null;tempImg='';tempVars='';tempOpts='';
+ }else{
+  const st=+($('#ps').value||0),id=Date.now();
+  S.p.push({id,name:n,price:basePrice,cat:ct,emoji:em,barcode:bc,img:tempImg||'',variants:vars,options:opts,stock:st});
+  tempImg='';tempVars='';tempOpts='';
+  if(st>0)S.m.push({ts:Date.now(),name:n,type:'in',qty:st,note:'Stok awal'});
+ }
+ save();render();
 }
 function saveP(){
  const n=$('#pn').value.trim(),pr=$('#pp').value;if(!n||pr===''){alert('Isi nama dan harga');return}
