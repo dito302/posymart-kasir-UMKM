@@ -282,17 +282,34 @@ function addWithChoice(id,vIdx,opt){
 }
 
 function pickVariantModal(id){
- const p=P(id);if(!p||p.stock<=0)return;
+ const p=P(id);
+ if(!p || (p.stock||0)<=0)return;
  const vars=Array.isArray(p.variants)?p.variants:[];
  const opts=Array.isArray(p.options)?p.options:[];
- if(!vars.length && !opts.length){addWithChoice(id,null,'');return;}
- selVarIdx=0;
- selOptVal=opts[0]||'';
- const renderPick=()=>modal(`<b>Pilih Variasi — ${esc(p.name)}</b><div class="m" style="margin-top:4px">Stok tersedia: ${p.stock}</div>`+
-  (vars.length?`<div style="margin-top:10px"><div class="m">Ukuran / Kemasan:</div>`+vars.map((v,i)=>`<span class="chip ${selVarIdx===i?'on':''}" onclick="selVarIdx=${i};(${renderPick.toString()})()">${esc(v.label)} · ${rp(v.price)}</span>`).join('')+`</div>`:'')+
-  (opts.length?`<div style="margin-top:10px"><div class="m">Pilihan Bentuk / Opsi:</div>`+opts.map(o=>`<span class="chip ${selOptVal===o?'on':''}" onclick="selOptVal='${esc(o).replace(/'/g,"\\'")}';(${renderPick.toString()})()">${esc(o)}</span>`).join('')+`</div>`:'')+
-  `<div class="r" style="margin-top:14px"><button class="b g" onclick="closeM()">Batal</button><button class="b" onclick="closeM();addWithChoice(${p.id},${vars.length?selVarIdx:null},'${esc(selOptVal).replace(/'/g,"\\'")}')">Masuk Keranjang</button></div>`);
- renderPick();
+ if(!vars.length && !opts.length){
+  addWithChoice(id,null,'');
+  return;
+ }
+ if(selVarIdx >= vars.length)selVarIdx=0;
+ if(opts.length && !opts.includes(selOptVal))selOptVal=opts[0];
+
+ const varChips=vars.map((v,i)=>{
+  const vPrice=parseInt(v.price,10)>0?parseInt(v.price,10):(parseInt(p.price,10)||0);
+  const vStock=v.stock!==undefined && v.stock!==null?` · stok ${v.stock}`:'';
+  return `<button type="button" class="chip ${selVarIdx===i?'on':''}" onclick="selVarIdx=${i};pickVariantModal(${p.id})">${esc(v.label||'Varian '+(i+1))} · ${rp(vPrice)}${esc(vStock)}</button>`;
+ }).join('');
+
+ const optChips=opts.map((o,i)=>{
+  return `<button type="button" class="chip ${selOptVal===o?'on':''}" onclick="selOptVal=decodeURIComponent('${encodeURIComponent(o)}');pickVariantModal(${p.id})">${esc(o)}</button>`;
+ }).join('');
+
+ modal(
+  `<b>Pilih Variasi — ${esc(p.name)}</b>`+
+  `<div class="m" style="margin-top:4px">Stok produk tersedia: ${esc(p.stock??0)}</div>`+
+  (vars.length?`<div style="margin-top:10px"><div class="m" style="margin-bottom:6px">Ukuran / Kemasan:</div><div>${varChips}</div></div>`:'')+
+  (opts.length?`<div style="margin-top:10px"><div class="m" style="margin-bottom:6px">Pilihan Bentuk / Opsi:</div><div>${optChips}</div></div>`:'')+
+  `<div class="r" style="margin-top:14px"><button type="button" class="b g" onclick="closeM()">Batal</button><button type="button" class="b" onclick="const chosenOpt=decodeURIComponent('${encodeURIComponent(selOptVal)}');closeM();addWithChoice(${p.id},${vars.length?selVarIdx:null},chosenOpt)">Masuk Keranjang</button></div>`
+ );
 }
 
 function calc(){
@@ -432,9 +449,13 @@ function vDash(){
  <div class="gr">${L.map(p=>`<div class="pc ${p.stock<=(cart[p.id]||0)?'o':''}" onclick="add(${p.id})"><div class="th">${pThumb(p)}</div><b style="font-size:13px">${esc(p.name)}</b><div class="m">${rp(p.price)}${p.stock<=5?' · sisa '+p.stock:''}</div>${p.barcode?`<div class="m" style="font-size:10px">▮ ${esc(p.barcode)}</div>`:''}<span class="pl">+</span></div>`).join('')||'<div class="m">Produk tidak ditemukan.</div>'}</div></div></div>`;
 }
 function add(id){
- const p=P(id);if(!p||p.stock<=0)return;
+ const p=P(id);
+ if(!p || (p.stock||0)<=0)return;
+ selVarIdx=0;
+ selOptVal=(Array.isArray(p.options)&&p.options.length)?p.options[0]:'';
  if((Array.isArray(p.variants)&&p.variants.length)||(Array.isArray(p.options)&&p.options.length)){
-  pickVariantModal(id);return;
+  pickVariantModal(id);
+  return;
  }
  addWithChoice(id,null,'');
 }
@@ -781,35 +802,41 @@ function updVarField(idx,field,val){
 }
 
 function toggleVarMode(on){
+ syncProdInputs();
  varEnabled=!!on;
  if(varEnabled && !varRows.length){
   const fromText=parseVariants(tempVars);
-  const baseP=parseInt($('#pp')?.value,10)||0;
+  const baseP=parseInt(tempPrice||$('#pp')?.value,10)||0;
   const baseS=Math.max(0,parseInt($('#ps')?.value,10)||0);
-  const baseB=($('#pb')?.value||'').trim();
+  const baseB=(tempBarcode||$('#pb')?.value||'').trim();
   varRows=fromText.length?fromText:[{label:'',stock:baseS,price:baseP,barcode:baseB}];
  }
  render();
 }
 
-function addVarRow(){
- varRows.push({label:'',stock:0,price:parseInt($('#pp')?.value,10)||0,barcode:''});
- render();
-}
+let tempName='',tempPrice='',tempBarcode='',tempCat='',tempEmoji='';
 
-function removeVarRow(i){
- varRows.splice(i,1);
- if(!varRows.length)varRows=[{label:'',stock:0,price:0,barcode:''}];
- render();
+function syncProdInputs(){
+ if($('#pn'))tempName=$('#pn').value;
+ if($('#pp'))tempPrice=$('#pp').value;
+ if($('#pb'))tempBarcode=$('#pb').value;
+ if($('#pk'))tempCat=$('#pk').value;
+ if($('#pe'))tempEmoji=$('#pe').value;
 }
 
 function resetProdFormState(){
  editId=null;tempImg='';tempVars='';tempOpts='';varEnabled=false;varRows=[];
+ tempName='';tempPrice='';tempBarcode='';tempCat='';tempEmoji='';
 }
 
 function startEditP(id){
  editId=id;const p=P(id);
  tempImg=p&&p.img?p.img:'';
+ tempName=p&&p.name?p.name:'';
+ tempPrice=p&&(p.price!==undefined&&p.price!==null)?p.price:'';
+ tempBarcode=p&&p.barcode?p.barcode:'';
+ tempCat=p&&p.cat?p.cat:'';
+ tempEmoji=p&&p.emoji?p.emoji:'';
  tempVars=p&&p.variants?formatVarsInput(p.variants):'';
  tempOpts=p&&p.options?formatOptsInput(p.options):'';
  varEnabled=!!(p&&Array.isArray(p.variants)&&p.variants.length);
@@ -840,7 +867,7 @@ function vProd(){
   <div style="margin-top:8px;text-align:right"><button type="button" class="b s" style="padding:5px 10px" onclick="removeVarRow(${i})">Hapus variasi</button></div>
  </div>`).join('');
 
- const salesSectionHtml=`<div style="margin-top:14px;padding-top:14px;border-top:1px solid var(--br)">
+const salesSectionHtml=`<div style="margin-top:14px;padding-top:14px;border-top:1px solid var(--br)">
   <b style="font-size:14px">Info penjualan</b>
   <div class="r" style="margin-top:10px;padding:10px 12px;border:1px solid var(--br);border-radius:10px;background:var(--bg)">
    <div><b>Tambah varian</b><div class="m">${varEnabled?'Aktif: isi nama variasi, stok, harga, dan barcode':'Nonaktif: satu stok dan satu harga eceran utama'}</div></div>
@@ -858,16 +885,16 @@ function vProd(){
  <div style="margin-top:10px">
   <div class="upbox"><div class="upprev">${prevHtml}</div><div style="flex:1"><label class="m" style="display:block;margin-bottom:4px"><b style="color:var(--tx)">Upload Logo / Foto Produk</b></label><div class="m" style="margin-bottom:6px">Pilih gambar dari galeri/komputer (otomatis dikompres)</div><input type="file" accept="image/*" style="margin:0;padding:6px;font-size:12px" onchange="handleImg(this)">${tempImg?`<button type="button" class="b s" style="margin-top:6px" onclick="tempImg='';render()">Hapus Foto</button>`:''}</div></div>
   <label class="m" style="display:block;margin-bottom:4px">Nama produk</label>
-  <input id="pn" placeholder="Masukkan nama produk" value="${e?esc(e.name):''}">
+  <input id="pn" placeholder="Masukkan nama produk" value="${esc(tempName||(e?e.name:''))}" oninput="tempName=this.value">
   <label class="m" style="display:block;margin-bottom:4px">Harga (Rp)</label>
-  <input id="pp" type="number" min="0" inputmode="numeric" placeholder="Masukkan harga produk" value="${e?e.price:''}">
+  <input id="pp" type="number" min="0" inputmode="numeric" placeholder="Masukkan harga produk" value="${esc(tempPrice!==''?tempPrice:(e?e.price:''))}" oninput="tempPrice=this.value">
   <label class="m" style="display:block;margin-bottom:4px">Barcode / SKU kemasan (opsional)</label>
-  <div class="r" style="align-items:flex-start"><input id="pb" style="margin:0" placeholder="Opsional" value="${e&&e.barcode?esc(e.barcode):''}"><button type="button" class="b s" style="white-space:nowrap;padding:9px 12px" onclick="openScanner('product')">📷 Scan</button></div>
+  <div class="r" style="align-items:flex-start"><input id="pb" style="margin:0" placeholder="Opsional" value="${esc(tempBarcode||(e&&e.barcode?e.barcode:''))}" oninput="tempBarcode=this.value"><button type="button" class="b s" style="white-space:nowrap;padding:9px 12px" onclick="syncProdInputs();openScanner('product')">📷 Scan</button></div>
   <div style="height:8px"></div>
   <label class="m" style="display:block;margin-bottom:4px">Kategori</label>
-  <input id="pk" placeholder="Mis. Kopi" value="${e?esc(e.cat):''}">
+  <input id="pk" placeholder="Mis. Kopi" value="${esc(tempCat||(e?e.cat:''))}" oninput="tempCat=this.value">
   <label class="m" style="display:block;margin-bottom:4px">Emoji produk (opsional)</label>
-  <input id="pe" placeholder="Mis. ☕" value="${e?esc(e.emoji):''}">
+  <input id="pe" placeholder="Mis. ☕" value="${esc(tempEmoji||(e?e.emoji:''))}" oninput="tempEmoji=this.value">
  </div>
  ${salesSectionHtml}
  <div style="margin-top:14px"><button class="b" onclick="saveP()">${e?'Simpan':'Tambah'}</button> ${e?`<button class="b g" onclick="resetProdFormState();render()">Batal</button>`:''}</div>
