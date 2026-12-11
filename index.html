@@ -801,6 +801,23 @@ function updVarField(idx,field,val){
  }
 }
 
+function addVarRow(){
+ syncProdInputs();
+ const baseP=parseInt(tempPrice||$('#pp')?.value,10)||0;
+ varRows.push({label:'',stock:0,price:baseP,barcode:''});
+ render();
+}
+
+function removeVarRow(idx){
+ syncProdInputs();
+ varRows.splice(idx,1);
+ if(!varRows.length){
+  const baseP=parseInt(tempPrice||$('#pp')?.value,10)||0;
+  varRows.push({label:'',stock:0,price:baseP,barcode:''});
+ }
+ render();
+}
+
 function toggleVarMode(on){
  syncProdInputs();
  varEnabled=!!on;
@@ -812,7 +829,7 @@ function toggleVarMode(on){
   varRows=fromText.length?fromText:[{label:'',stock:baseS,price:baseP,barcode:baseB}];
  }
  render();
-}
+}}
 
 let tempName='',tempPrice='',tempBarcode='',tempCat='',tempEmoji='';
 
