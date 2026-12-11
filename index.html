@@ -225,7 +225,7 @@ const dk=t=>{const d=new Date(t),z=n=>String(n).padStart(2,'0');return d.getFull
 const fd=t=>new Date(t).toLocaleString('id-ID',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
 const NAV=[['dash','▦','Dasbor'],['sales','🏷','Penjualan'],['closing','🔒','Closing Kasir'],['products','📦','Produk'],['warehouse','🏭','Gudang'],['customers','👥','Pelanggan'],['orders','🧾','Pesanan'],['reports','📈','Laporan'],['returns','↩️','Retur'],['discounts','🏷️','Diskon'],['users','👤','Pengguna'],['settings','⚙️','Pengaturan']];
 const PAYS={'Tunai':['Tunai'],'Digital':['QRIS','GoPay','OVO','DANA','ShopeePay','LinkAja'],'Bank':['Transfer Bank','Kartu Debit','Kartu Kredit','Virtual Account'],'Lainnya':['Utang / Bon','Voucher']};
-let pg='dash',cart={},q='',cat='Semua',cust='',dsc='',note='',showN=false,redeem=false,pay='Tunai',cash='',per='hari',cFrom='',cTo='',pickedKey='',salesDetailKey='',pt='list',flt='all',editId=null,armed='',tempImg='',tempVars='',tempOpts='',varEnabled=false,varRows=[],whTab='list';
+let pg='dash',cart={},q='',cat='Semua',cust='',custQ='',custOpen=false,dsc='',note='',showN=false,redeem=false,pay='Tunai',cash='',per='hari',cFrom='',cTo='',pickedKey='',salesDetailKey='',pt='list',flt='all',editId=null,armed='',tempImg='',tempVars='',tempOpts='',varEnabled=false,varRows=[],whTab='list';
 let clModal='',clActual='',clNote='',csMsgs=[{from:'bot',text:'Halo! Saya Asisten CS PosyMart. Ada yang bisa saya bantu seputar cara transaksi, scan barcode, closing kasir anti-fraud, upload foto produk, retur, atau pengaturan toko?'}];
 let scanStream=null,scanTimer=null,scanTarget='cart';
 const live=()=>S.s.filter(s=>!s.ret);
@@ -453,7 +453,34 @@ function openScanner(target='cart'){
  startCameraScan();
 }
 
-function vDash(){
+function selectCustomer(id){
+ cust=id?String(id):'';
+ redeem=false;
+ custOpen=false;
+ const found=cust?C(cust):null;
+ custQ=found?found.name:'';
+ render();
+}
+function custPickerHtml(){
+ const sel=cust?C(cust):null;
+ const ql=String(custQ||'').trim().toLowerCase();
+ const matches=S.c.filter(x=>{
+  if(!ql)return true;
+  return String(x.name||'').toLowerCase().includes(ql)||String(x.phone||'').toLowerCase().includes(ql);
+ });
+ return `<div style="margin-top:10px;position:relative">
+  <div class="r" style="gap:6px;margin-bottom:6px">
+   <input id="custSearch" style="margin:0;flex:1" placeholder="Ketik nama atau no. WA pelanggan..." value="${esc(custQ)}" onfocus="custOpen=true;render()" oninput="custQ=this.value;custOpen=true;render()">
+   ${cust?`<button type="button" class="b s" style="padding:8px 10px;white-space:nowrap" onclick="selectCustomer('')">Umum</button>`:''}
+  </div>
+  <div class="m" style="margin-bottom:6px">${sel?`Terpilih: <b>${esc(sel.name)}</b> · ${tier(sel)} · ${sel.pts} poin${sel.phone?' · '+esc(sel.phone):''}`:'Mode: <b>Pelanggan umum (non-member)</b> — ketik nama/WA untuk cari member'}</div>
+  ${custOpen?`<div style="border:1px solid var(--br);border-radius:10px;background:var(--cd);max-height:180px;overflow-y:auto;padding:4px">
+   <div class="r it" style="padding:8px;cursor:pointer" onclick="selectCustomer('')"><div><b>Pelanggan umum (non-member)</b><div class="m">Transaksi tanpa poin member</div></div><span class="tg">Umum</span></div>
+   ${matches.map(x=>`<div class="r it" style="padding:8px;cursor:pointer" onclick="selectCustomer('${x.id}')"><div><b>${esc(x.name)}</b> <span class="tg">${tier(x)}</span><div class="m">${esc(x.phone||'Tanpa no. WA')} · ${x.pts} poin</div></div><span class="b s" style="padding:4px 8px;font-size:12px">Pilih</span></div>`).join('')||'<div class="m" style="padding:10px;text-align:center">Pelanggan tidak ditemukan. Cek ejaan nama atau nomor WA.</div>'}
+  </div>`:''}
+ </div>`;
+}
+  function vDash(){
  const t0=dk(Date.now()),t1=dk(Date.now()-864e5),A=live().filter(s=>dk(s.ts)==t0),B=live().filter(s=>dk(s.ts)==t1);
  const sa=A.reduce((a,s)=>a+s.total,0),sb=B.reduce((a,s)=>a+s.total,0),av=A.length?sa/A.length:0,bv=B.length?sb/B.length:0;
  const stat=[['💲','Total Penjualan',rp(sa),dl(pc(sa,sb))],['🧾','Pesanan',A.length,dl(pc(A.length,B.length))],['👥','Pelanggan Member',S.c.length,`<span class="m">${S.c.filter(c=>dk(c.ts)==t0).length} baru hari ini</span>`],['🧺','Rata-rata Pesanan',rp(av),dl(pc(av,bv))]];
@@ -461,7 +488,7 @@ function vDash(){
  const ids=Object.keys(cart),k=calc(),c=cust?C(cust):null;
  return `<div class="st">${stat.map(s=>`<div class="cd"><div class="ic">${s[0]}</div><div><div class="m">${s[1]}</div><div class="v">${s[2]}</div>${s[3]}</div></div>`).join('')}</div>
  <div class="pos"><div class="cd sale"><div class="r"><b style="font-size:15px">Penjualan Saat Ini</b><span class="m">${ids.length} jenis</span></div>
- <select style="margin-top:10px" onchange="cust=this.value;redeem=false;render()"><option value="">Pelanggan umum (non-member)</option>${S.c.map(x=>`<option value="${x.id}" ${cust==x.id?'selected':''}>${esc(x.name)} · ${tier(x)} · ${x.pts} poin</option>`).join('')}</select>
+ ${custPickerHtml()}
  ${ids.length?ids.map(i=>{const info=parseCartKey(i),p=info.p,safeKey=esc(i).replace(/'/g,"\\'");return `<div class="it"><div class="th">${pThumb(p)}</div><div style="flex:1"><b>${esc(info.fullName)}</b><div class="m">${rp(info.unitPrice)}${p&&p.barcode?' · '+esc(p.barcode):''}</div></div><div class="q"><button onclick="chg('${safeKey}',-1)">−</button>${cart[i]}<button onclick="chg('${safeKey}',1)">+</button></div><b style="min-width:70px;text-align:right">${rp(info.unitPrice*cart[i])}</b><span style="cursor:pointer" onclick="delete cart['${safeKey}'];render()">🗑</span></div>`}).join(''):'<div class="m" style="padding:22px 0;text-align:center">Keranjang kosong. Ketuk produk atau scan barcode kemasan.</div>'}
  <div style="margin:10px 0">${showN?`<input placeholder="Catatan pesanan..." value="${esc(note)}" oninput="note=this.value">`:`<button class="tab" onclick="showN=true;render()">+ Tambah Catatan</button>`}</div>
  <div class="r m"><span>Subtotal</span><span>${rp(k.sub)}</span></div>
