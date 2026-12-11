@@ -157,7 +157,9 @@ button:active,.btn:active,[role="button"]:active{transform:scale(0.965)}
     setTimeout(()=> sp.remove(), 1050);
   }
   function animateMainViews(){
-    const targets = document.querySelectorAll('.mn > *, main > *, .login-box, .auth-card, #loginBox');
+  const act=document.activeElement;
+  if(act&&(act.id==='custSearch'||act.id==='sq'))return;
+  const targets = document.querySelectorAll('.mn > *, main > *, .login-box, .auth-card, #loginBox');
     targets.forEach((el, idx)=>{
       el.classList.remove('posy-screen-enter');
       void el.offsetWidth;
@@ -470,7 +472,7 @@ function custPickerHtml(){
  });
  return `<div style="margin-top:10px;position:relative">
   <div class="r" style="gap:6px;margin-bottom:6px">
-   <input id="custSearch" style="margin:0;flex:1" placeholder="Ketik nama atau no. WA pelanggan..." value="${esc(custQ)}" onfocus="custOpen=true;render()" oninput="custQ=this.value;custOpen=true;render()">
+   <input id="custSearch" style="margin:0;flex:1" placeholder="Ketik nama atau no. WA pelanggan..." value="${esc(custQ)}" onfocus="custOpen=true;if(!this.dataset.opened){this.dataset.opened='1';render();setTimeout(()=>{const e=document.getElementById('custSearch');if(e){e.focus();const l=e.value.length;e.setSelectionRange(l,l);}},0)}" oninput="custQ=this.value;custOpen=true;render();setTimeout(()=>{const e=document.getElementById('custSearch');if(e){e.focus();const l=e.value.length;e.setSelectionRange(l,l);}},0)">
    ${cust?`<button type="button" class="b s" style="padding:8px 10px;white-space:nowrap" onclick="selectCustomer('')">Umum</button>`:''}
   </div>
   <div class="m" style="margin-bottom:6px">${sel?`Terpilih: <b>${esc(sel.name)}</b> · ${tier(sel)} · ${sel.pts} poin${sel.phone?' · '+esc(sel.phone):''}`:'Mode: <b>Pelanggan umum (non-member)</b> — ketik nama/WA untuk cari member'}</div>
