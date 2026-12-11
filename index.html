@@ -524,7 +524,7 @@ function checkout(){
 });
  cart={};cash='';note='';showN=false;redeem=false;dsc='';
  window._n=notaText(s);
- modal(`<div style="text-align:center"><div class="ck">✓</div><b style="font-size:17px">Pembayaran Berhasil</b><div class="tot" style="margin-top:4px">${rp(s.total)}</div>${s.paid>s.total?`<div class="m">Kembalian ${rp(s.paid-s.total)}</div>`:''}${c?`<div class="m">+${earn} poin untuk ${esc(c.name)}</div>`:''}</div><div id="nota">${esc(window._n)}</div>${nbtn()}`);
+ modal(`<div style="text-align:center"><div class="ck">✓</div><b style="font-size:17px">Pembayaran Berhasil</b><div class="tot" style="margin-top:4px">${rp(s.total)}</div>${s.paid>s.total?`<div class="m">Kembalian ${rp(s.paid-s.total)}</div>`:''}${c?`<div class="m">+${earn} poin untuk ${esc(c.name)}</div>`:''}</div><div id="nota">${notaHeadHtml()}${esc(window._n)}</div>${nbtn()}`);
  render();
 }
 function hexToHsv(hex){
@@ -607,19 +607,15 @@ function applyAppTheme(hex){
 const nbtn=()=>`<div class="r"><button class="b" style="flex:1" onclick="window.print()">🖨 Cetak Nota</button><button class="b s" onclick="cp()">Salin</button><button class="b s" onclick="closeM()">Tutup</button></div><div class="m" style="margin-top:8px">Jika Cetak tidak bereaksi, gunakan Export → PDF di halaman artifact, atau Salin nota ke aplikasi printer thermal / WhatsApp.</div>`;
 function notaHeadHtml(){
  const logo=S.cfg.logo?`<img src="${S.cfg.logo}" class="nota-logo" alt="Logo">`:'';
- const desc=S.cfg.desc?`<div>${esc(S.cfg.desc)}</div>`:'';
- const addr=S.cfg.addr?`<div>${esc(S.cfg.addr)}</div>`:'';
- const phone=S.cfg.phone?`<div>Telp/WA: ${esc(S.cfg.phone)}</div>`:'';
- return `<div class="nota-head">${logo}<b>${esc(S.cfg.store.toUpperCase())}</b>${desc}${addr}${phone}</div>`;
+ return `<div class="nota-head">${logo}</div>`;
 }
 function notaText(s){
  const l=(a,b)=>a+' '.repeat(Math.max(1,32-a.length-b.length))+b,n=x=>Math.round(x).toLocaleString('id-ID');
  const hdr=[
-  ...(S.cfg.desc?[S.cfg.desc]:[]),
   ...(S.cfg.addr?[S.cfg.addr]:[]),
   ...(S.cfg.phone?['Telp/WA: '+S.cfg.phone]:[]),
   fd(s.ts),
-  'No: #'+s.id+(s.custName?'  Member: '+s.custName:'')
+  'No: #'+s.id
  ];
  return [...hdr,'-'.repeat(32),
  ...s.items.map(i=>i.name+'\n'+l('  '+i.qty+' x '+n(i.price),n(i.qty*i.price))),'-'.repeat(32),
