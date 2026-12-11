@@ -198,9 +198,9 @@ const P=id=>S.p.find(x=>x.id==id),C=id=>S.c.find(x=>x.id==id);
 const pThumb=p=>p&&p.img?`<img src="${p.img}" alt="${esc(p.name)}">`:esc(p?p.emoji:'📦');
 const dk=t=>{const d=new Date(t),z=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate())};
 const fd=t=>new Date(t).toLocaleString('id-ID',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
-const NAV=[['dash','▦','Dasbor'],['sales','🏷','Penjualan'],['closing','🔒','Closing Kasir'],['products','📦','Produk'],['customers','👥','Pelanggan'],['orders','🧾','Pesanan'],['reports','📈','Laporan'],['returns','↩️','Retur'],['discounts','🏷️','Diskon'],['users','👤','Pengguna'],['settings','⚙️','Pengaturan']];
+const NAV=[['dash','▦','Dasbor'],['sales','🏷','Penjualan'],['closing','🔒','Closing Kasir'],['products','📦','Produk'],['warehouse','🏭','Gudang'],['customers','👥','Pelanggan'],['orders','🧾','Pesanan'],['reports','📈','Laporan'],['returns','↩️','Retur'],['discounts','🏷️','Diskon'],['users','👤','Pengguna'],['settings','⚙️','Pengaturan']];
 const PAYS={'Tunai':['Tunai'],'Digital':['QRIS','GoPay','OVO','DANA','ShopeePay','LinkAja'],'Bank':['Transfer Bank','Kartu Debit','Kartu Kredit','Virtual Account'],'Lainnya':['Utang / Bon','Voucher']};
-let pg='dash',cart={},q='',cat='Semua',cust='',dsc='',note='',showN=false,redeem=false,pay='Tunai',cash='',per='hari',cFrom='',cTo='',pickedKey='',salesDetailKey='',pt='list',flt='all',editId=null,armed='',tempImg='',tempVars='',tempOpts='',varEnabled=false,varRows=[];
+let pg='dash',cart={},q='',cat='Semua',cust='',dsc='',note='',showN=false,redeem=false,pay='Tunai',cash='',per='hari',cFrom='',cTo='',pickedKey='',salesDetailKey='',pt='list',flt='all',editId=null,armed='',tempImg='',tempVars='',tempOpts='',varEnabled=false,varRows=[],whTab='list';
 let clModal='',clActual='',clNote='',csMsgs=[{from:'bot',text:'Halo! Saya Asisten CS PosyMart. Ada yang bisa saya bantu seputar cara transaksi, scan barcode, closing kasir anti-fraud, upload foto produk, retur, atau pengaturan toko?'}];
 let scanStream=null,scanTimer=null,scanTarget='cart';
 const live=()=>S.s.filter(s=>!s.ret);
@@ -239,7 +239,7 @@ function render(){
  $('#sb').style.display='';const u=ME;
  $('#sb').innerHTML=`<div class="logo">🛍 ${esc(S.cfg.store)}</div>`+NAV.filter(n=>can(n[0])).map(n=>`<a class="${pg==n[0]?'on':''}" onclick="go('${n[0]}')"><i>${n[1]}</i>${n[2]}</a>`).join('')+
  `<div class="help" onclick="openCS()"><b>🎧 Butuh bantuan?</b><br>Tanya Customer Service</div><div class="me"><div class="av">${esc(u.name[0])}</div><div><b>${esc(u.name)}</b><div style="font-size:11px;opacity:.85">${esc(u.role)}</div></div></div><a onclick="logout()" style="margin-top:8px"><i>🚪</i>Keluar</a>`;
- const V={dash:vDash,sales:vSales,salesDetail:vSalesDetail,closing:vClose,products:vProd,customers:vCust,orders:vOrd,reports:vRep,returns:vRet,discounts:vDisc,users:vUser,settings:vSet};
+ const V={dash:vDash,sales:vSales,salesDetail:vSalesDetail,closing:vClose,products:vProd,warehouse:vWarehouse,customers:vCust,orders:vOrd,reports:vRep,returns:vRet,discounts:vDisc,users:vUser,settings:vSet};
  const keep=document.activeElement&&document.activeElement.id=='sq';
  $('#mn').innerHTML=head()+V[pg]();
  if(keep){const e=$('#sq');e.focus();e.setSelectionRange(q.length,q.length)}
@@ -831,13 +831,75 @@ function resetProdFormState(){
  editId=null;tempImg='';tempVars='';tempOpts='';varEnabled=false;varRows=[];
 }
 
+function parseVariants(raw){
+ return String(raw||'').split(',').map(s=>s.trim()).filter(Boolean).map((part,i)=>{
+  const idx=part.lastIndexOf(':');
+  if(idx>-1){
+   const lbl=part.slice(0,idx).trim()||`Varian ${i+1}`;
+   const pr=Number(part.slice(idx+1).replace(/[^0-9]/g,''));
+   return {label:lbl,price:pr>0?pr:0,stock:0,barcode:''};
+  }
+  return {label:part,price:0,stock:0,barcode:''};
+ }).filter(v=>v.label||v.price>0);
+}
+function parseOptions(raw){
+ return String(raw||'').split(',').map(s=>s.trim()).filter(Boolean);
+}
+function formatVarsInput(arr){
+ return Array.isArray(arr)?arr.map(v=>`${v.label}:${v.price||0}`).join(', '):'';
+}
+function formatOptsInput(arr){
+ return Array.isArray(arr)?arr.join(', '):'';
+}
+function syncVarRowsFromInputs(){
+ if($('#pv'))tempVars=$('#pv').value;
+ if($('#po'))tempOpts=$('#po').value;
+ const els=[...document.querySelectorAll('[data-vrow]')];
+ if(els.length){
+  varRows=els.map((row,idx)=>{
+   const lbl=(row.querySelector('.vr-name')?row.querySelector('.vr-name').value.trim():'')||'';
+   const stk=Math.max(0,Number(row.querySelector('.vr-stock')?row.querySelector('.vr-stock').value:0)||0);
+   const prc=Math.max(0,Number(row.querySelector('.vr-price')?row.querySelector('.vr-price').value:0)||0);
+   const bc=(row.querySelector('.vr-bar')?row.querySelector('.vr-bar').value.trim():'')||'';
+   return {label:lbl||`Varian ${idx+1}`,stock:stk,price:prc,barcode:bc};
+  });
+ }
+}
+function toggleVarMode(on){
+ syncVarRowsFromInputs();
+ varEnabled=!!on;
+ if(varEnabled && !varRows.length){
+  const fromText=parseVariants(tempVars);
+  const baseP=Number($('#pp')?$('#pp').value:0)||0;
+  const baseS=Math.max(0,Number($('#ps')?$('#ps').value:0)||0);
+  const baseB=($('#pb')?$('#pb').value.trim():'')||'';
+  varRows=fromText.length?fromText:[{label:'',stock:baseS,price:baseP,barcode:baseB}];
+ }
+ render();
+}
+function addVarRow(){
+ syncVarRowsFromInputs();
+ varRows.push({label:'',stock:0,price:Number($('#pp')?$('#pp').value:0)||0,barcode:''});
+ render();
+}
+function removeVarRow(i){
+ syncVarRowsFromInputs();
+ varRows.splice(i,1);
+ if(!varRows.length)varRows=[{label:'',stock:0,price:0,barcode:''}];
+ render();
+}
+function resetProdFormState(){
+ editId=null;tempImg='';tempVars='';tempOpts='';varEnabled=false;varRows=[];
+}
+
 function startEditP(id){
  editId=id;const p=P(id);
  tempImg=p&&p.img?p.img:'';
  tempVars=p&&p.variants?formatVarsInput(p.variants):'';
  tempOpts=p&&p.options?formatOptsInput(p.options):'';
  varEnabled=!!(p&&Array.isArray(p.variants)&&p.variants.length);
- varRows=varEnabled?p.variants.map(v=>({label:v.label||'',stock:Number(v.stock||0),price:Number(v.price||p.price||0)})):[];
+ varRows=varEnabled?p.variants.map(v=>({label:v.label||'',stock:Number(v.stock||0),price:Number(v.price||p.price||0),barcode:v.barcode||''})):[];
+ pt='list';
  render();$('#mn').scrollTop=0;
 }
 
@@ -847,38 +909,49 @@ function vProd(){
  const tabs=`<div class="tabs">${[['list','Daftar Produk'],['stock','Stok Masuk/Keluar'],['hist','Riwayat Barang']].map(([k,l])=>`<button class="tab ${pt==k?'on':''}" onclick="pt='${k}';render()">${l}</button>`).join('')}</div>`;
  const singleStockVal=e?e.stock:'';
  const singlePriceVal=e?e.price:'';
- const varRowsHtml=varRows.map((vr,i)=>`<div data-vrow="${i}" style="display:grid;grid-template-columns:1.3fr .8fr 1fr auto;gap:8px;align-items:center;margin-top:8px;padding:8px;border:1px solid var(--br);border-radius:10px;background:var(--bg)">
-  <div><label class="m">Nama varian</label><input class="vr-name" style="margin:0" placeholder="Mis. 100 gr / Bubuk" value="${esc(vr.label||'')}"></div>
-  <div><label class="m">Stok</label><input class="vr-stock" type="number" min="0" inputmode="numeric" style="margin:0" placeholder="0" value="${esc(vr.stock??0)}"></div>
-  <div><label class="m">Harga eceran (Rp)</label><input class="vr-price" type="number" min="0" inputmode="numeric" style="margin:0" placeholder="0" value="${esc(vr.price||'')}"></div>
-  <button type="button" class="b s" style="margin-top:14px;padding:8px 10px" onclick="removeVarRow(${i})">Hapus</button>
+
+ const varRowsHtml=varRows.map((vr,i)=>`<div data-vrow="${i}" style="margin-top:8px;padding:10px;border:1px solid var(--br);border-radius:10px;background:var(--bg)">
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+   <div><label class="m" style="display:block;margin-bottom:4px">Nama variasi</label><input class="vr-name" style="margin:0" placeholder="Mis. 100 gram" value="${esc(vr.label||'')}"></div>
+   <div><label class="m" style="display:block;margin-bottom:4px">Stok</label><input class="vr-stock" type="number" min="0" inputmode="numeric" style="margin:0" placeholder="0" value="${esc(vr.stock??0)}"></div>
+   <div><label class="m" style="display:block;margin-bottom:4px">Harga (Rp)</label><input class="vr-price" type="number" min="0" inputmode="numeric" style="margin:0" placeholder="0" value="${esc(vr.price||'')}"></div>
+   <div><label class="m" style="display:block;margin-bottom:4px">Barcode</label><input class="vr-bar" style="margin:0" placeholder="Opsional" value="${esc(vr.barcode||'')}"></div>
+  </div>
+  <div style="margin-top:8px;text-align:right"><button type="button" class="b s" style="padding:5px 10px" onclick="removeVarRow(${i})">Hapus variasi</button></div>
  </div>`).join('');
 
  const salesSectionHtml=`<div style="margin-top:14px;padding-top:14px;border-top:1px solid var(--br)">
   <b style="font-size:14px">Info penjualan</b>
   <div class="r" style="margin-top:10px;padding:10px 12px;border:1px solid var(--br);border-radius:10px;background:var(--bg)">
-   <div><b>Tambah varian</b><div class="m">${varEnabled?'Aktif: atur stok dan harga eceran per varian':'Nonaktif: satu stok dan satu harga eceran utama'}</div></div>
+   <div><b>Tambah varian</b><div class="m">${varEnabled?'Aktif: isi nama variasi, stok, harga, dan barcode':'Nonaktif: satu stok dan satu harga eceran utama'}</div></div>
    <label style="display:flex;align-items:center;gap:6px;margin:0;cursor:pointer"><input type="checkbox" style="width:auto;margin:0" ${varEnabled?'checked':''} onchange="toggleVarMode(this.checked)"><span class="m"><b>${varEnabled?'ON':'OFF'}</b></span></label>
   </div>
-  ${varEnabled?`<div style="margin-top:10px"><div class="r"><b style="font-size:13px">Daftar Varian Produk</b><button type="button" class="b s" onclick="addVarRow()">+ Tambah varian</button></div>${varRowsHtml}</div>`
+  ${varEnabled?`<div style="margin-top:10px"><div class="r"><b style="font-size:13px">Daftar Variasi</b><button type="button" class="b s" onclick="addVarRow()">+ Tambah variasi</button></div>${varRowsHtml}</div>`
   :`<div style="margin-top:10px;display:grid;grid-template-columns:1fr 1fr;gap:8px">
-   <div><label class="m">Stok</label><input id="ps" type="number" min="0" inputmode="numeric" style="margin:0" placeholder="Jumlah stok" value="${esc(singleStockVal)}"></div>
-   <div><label class="m">Harga eceran (Rp)</label><input id="pe_retail" type="number" min="0" inputmode="numeric" style="margin:0" placeholder="Harga jual ke pelanggan" value="${esc(singlePriceVal)}"></div>
+   <div><label class="m" style="display:block;margin-bottom:4px">Stok</label><input id="ps" type="number" min="0" inputmode="numeric" style="margin:0" placeholder="Jumlah stok" value="${esc(singleStockVal)}"></div>
+   <div><label class="m" style="display:block;margin-bottom:4px">Harga eceran (Rp)</label><input id="pe_retail" type="number" min="0" inputmode="numeric" style="margin:0" placeholder="Harga jual ke pelanggan" value="${esc(singlePriceVal)}"></div>
   </div>`}
  </div>`;
 
  if(pt=='list')return tabs+`<div class="cd"><b>${e?'Ubah produk':'Tambah produk'}</b><div style="margin-top:10px">
  <b style="font-size:13px">Informasi produk</b>
- <div style="margin-top:8px">
-  <input id="pn" placeholder="Nama produk" value="${e?esc(e.name):''}">
-  <div class="r" style="align-items:flex-start"><input id="pb" style="margin:0" placeholder="Barcode / SKU kemasan (opsional)" value="${e&&e.barcode?esc(e.barcode):''}"><button type="button" class="b s" style="white-space:nowrap;padding:9px 12px" onclick="openScanner('product')">📷 Scan</button></div>
+ <div style="margin-top:10px">
+  <div class="upbox"><div class="upprev">${prevHtml}</div><div style="flex:1"><label class="m" style="display:block;margin-bottom:4px"><b style="color:var(--tx)">Upload Logo / Foto Produk</b></label><div class="m" style="margin-bottom:6px">Pilih gambar dari galeri/komputer (otomatis dikompres)</div><input type="file" accept="image/*" style="margin:0;padding:6px;font-size:12px" onchange="handleImg(this)">${tempImg?`<button type="button" class="b s" style="margin-top:6px" onclick="tempImg='';render()">Hapus Foto</button>`:''}</div></div>
+  <label class="m" style="display:block;margin-bottom:4px">Nama produk</label>
+  <input id="pn" placeholder="Masukkan nama produk" value="${e?esc(e.name):''}">
+  <label class="m" style="display:block;margin-bottom:4px">Harga (Rp)</label>
+  <input id="pp" type="number" min="0" inputmode="numeric" placeholder="Masukkan harga produk" value="${e?e.price:''}">
+  <label class="m" style="display:block;margin-bottom:4px">Barcode / SKU kemasan (opsional)</label>
+  <div class="r" style="align-items:flex-start"><input id="pb" style="margin:0" placeholder="Opsional" value="${e&&e.barcode?esc(e.barcode):''}"><button type="button" class="b s" style="white-space:nowrap;padding:9px 12px" onclick="openScanner('product')">📷 Scan</button></div>
   <div style="height:8px"></div>
-  <input id="pp" type="number" min="0" inputmode="numeric" placeholder="Harga dasar (Rp)" value="${e?e.price:''}">
-  <input id="pv" placeholder="Variasi dan harga (mis. 100 gram:12000, 300 gram:30000)" value="${esc(tempVars)}" oninput="tempVars=this.value">
-  <input id="po" placeholder="Pilihan bentuk/opsi (mis. Bubuk, Kasar, Biji)" value="${esc(tempOpts)}" oninput="tempOpts=this.value">
-  <input id="pk" placeholder="Kategori (mis. Kopi)" value="${e?esc(e.cat):''}">
-  <div class="upbox"><div class="upprev">${prevHtml}</div><div style="flex:1"><b style="font-size:13px">Foto / Logo Produk</b><div class="m" style="margin-bottom:6px">Upload gambar dari galeri/komputer (otomatis dikompres)</div><input type="file" accept="image/*" style="margin:0;padding:6px;font-size:12px" onchange="handleImg(this)">${tempImg?`<button type="button" class="b s" style="margin-top:6px" onclick="tempImg='';render()">Hapus Foto</button>`:''}</div></div>
-  <input id="pe" placeholder="Atau gunakan Emoji produk (mis. ☕)" value="${e?esc(e.emoji):''}">
+  <label class="m" style="display:block;margin-bottom:4px">Kategori</label>
+  <input id="pk" placeholder="Mis. Kopi" value="${e?esc(e.cat):''}">
+  <label class="m" style="display:block;margin-bottom:4px">Variasi dan harga (opsional)</label>
+  <input id="pv" placeholder="Mis. 100 gram:12000, 300 gram:30000" value="${esc(tempVars)}" oninput="tempVars=this.value">
+  <label class="m" style="display:block;margin-bottom:4px">Pilihan bentuk / opsi produk (opsional)</label>
+  <input id="po" placeholder="Mis. Bubuk, Kasar, Biji" value="${esc(tempOpts)}" oninput="tempOpts=this.value">
+  <label class="m" style="display:block;margin-bottom:4px">Emoji produk (opsional)</label>
+  <input id="pe" placeholder="Mis. ☕" value="${e?esc(e.emoji):''}">
  </div>
  ${salesSectionHtml}
  <div style="margin-top:14px"><button class="b" onclick="saveP()">${e?'Simpan':'Tambah'}</button> ${e?`<button class="b g" onclick="resetProdFormState();render()">Batal</button>`:''}</div>
@@ -888,8 +961,109 @@ function vProd(){
   const oTxt=x.options&&x.options.length?' · ['+x.options.join('/')+']':'';
   return `<div class="cd r"><div class="r" style="gap:10px;justify-content:flex-start"><div class="th">${pThumb(x)}</div><div><b>${esc(x.name)}</b><div class="m">${esc(x.cat)} · ${rp(x.price)} · stok ${x.stock}${esc(vTxt)}${esc(oTxt)}${x.barcode?' · ▮ '+esc(x.barcode):''}</div></div></div><div><button class="b s" onclick="startEditP(${x.id})">Ubah</button> <button class="b s" onclick="ask('p${x.id}',()=>{S.p=S.p.filter(y=>y.id!=${x.id});delete cart[${x.id}];save();render()})">${armed=='p'+x.id?'Yakin?':'Hapus'}</button></div></div>`;
  }).join('');
- if(pt=='stock')return tabs+`<div class="cd"><b>Catat barang masuk / keluar</b><div style="margin-top:8px"><select id="sp">${S.p.map(x=>`<option value="${x.id}">${esc(x.name)} (stok ${x.stock})</option>`).join('')}</select><select id="st"><option value="in">Barang masuk (restock)</option><option value="out">Barang keluar (rusak/hilang/dipakai)</option></select><input id="sn2" type="number" inputmode="numeric" placeholder="Jumlah"><input id="so" placeholder="Catatan (opsional)"><button class="b" onclick="saveM()">Simpan</button></div></div>`;
+ if(pt=='stock')return tabs+`<div class="cd"><b>Catat barang masuk / keluar</b><div style="margin-top:8px"><label class="m" style="display:block;margin-bottom:4px">Produk</label><select id="sp">${S.p.map(x=>`<option value="${x.id}">${esc(x.name)} (stok ${x.stock})</option>`).join('')}</select><label class="m" style="display:block;margin-bottom:4px">Jenis pergerakan</label><select id="st"><option value="in">Barang masuk (restock)</option><option value="out">Barang keluar (rusak/hilang/dipakai)</option></select><label class="m" style="display:block;margin-bottom:4px">Jumlah</label><input id="sn2" type="number" inputmode="numeric" placeholder="Jumlah"><label class="m" style="display:block;margin-bottom:4px">Catatan (opsional)</label><input id="so" placeholder="Catatan (opsional)"><button class="b" onclick="saveM()">Simpan</button></div></div>`;
  return tabs+`<div>${[['all','Semua'],['in','Masuk'],['out','Keluar']].map(([k,l])=>`<span class="chip ${flt==k?'on':''}" onclick="flt='${k}';render()">${l}</span>`).join('')}</div><div class="cd">${L.map(m=>`<div class="r it"><div><b>${esc(m.name)}</b><div class="m">${fd(m.ts)} · ${esc(m.note||'-')}</div></div><b class="${m.type=='in'?'ok':'no'}">${m.type=='in'?'+':'−'}${m.qty}</b></div>`).join('')||'<div class="m">Belum ada riwayat.</div>'}</div>`;
+}
+
+function saveP(){
+ syncVarRowsFromInputs();
+ const n=($('#pn')?$('#pn').value.trim():'');
+ const baseInp=Number($('#pp')?$('#pp').value:0)||0;
+ const retailInp=(!varEnabled && $('#pe_retail'))?(Number($('#pe_retail').value)||0):0;
+ const textVars=parseVariants(tempVars);
+ const opts=parseOptions(tempOpts);
+
+ const activeVars=varEnabled
+  ?varRows.map((r,i)=>({
+    label:(r.label||'').trim()||`Varian ${i+1}`,
+    price:(Number(r.price)>0)?Number(r.price):(baseInp>0?baseInp:0),
+    stock:Math.max(0,Number(r.stock)||0),
+    barcode:(r.barcode||'').trim()
+   }))
+  :textVars.map((v,i)=>({
+    label:v.label||`Varian ${i+1}`,
+    price:(Number(v.price)>0)?Number(v.price):baseInp,
+    stock:Math.max(0,Number(v.stock)||0),
+    barcode:(v.barcode||'').trim()
+   }));
+
+ const firstVarPrice=activeVars.find(v=>v.price>0)?.price||0;
+ const finalPrice=varEnabled
+  ?(firstVarPrice||baseInp)
+  :(retailInp>0?retailInp:(baseInp>0?baseInp:firstVarPrice));
+
+ if(!n){alert('Isi nama produk terlebih dahulu');return}
+ if(!(finalPrice>0)){alert('Isi harga produk atau harga variasi terlebih dahulu');return}
+ if(varEnabled && !activeVars.length){alert('Tambahkan minimal satu baris variasi saat mode Tambah varian aktif');return}
+
+ const finalStock=varEnabled
+  ?activeVars.reduce((a,r)=>a+(Number(r.stock)||0),0)
+  :Math.max(0,Number($('#ps')?$('#ps').value:(editId&&P(editId)?P(editId).stock:0))||0);
+
+ const ct=($('#pk')?$('#pk').value.trim():'')||'Umum';
+ const em=($('#pe')?$('#pe').value.trim():'')||'📦';
+ const bc=($('#pb')?$('#pb').value.trim():'')||(activeVars.find(v=>v.barcode)?.barcode||'');
+
+ if(editId){
+  const prevP=P(editId);
+  const prevStock=prevP?Number(prevP.stock||0):0;
+  Object.assign(prevP,{name:n,price:finalPrice,cat:ct,emoji:em,barcode:bc,img:tempImg||'',variants:activeVars,options:opts,stock:finalStock});
+  if(finalStock!==prevStock){
+   const diff=finalStock-prevStock;
+   S.m.push({ts:Date.now(),name:n,type:diff>0?'in':'out',qty:Math.abs(diff),note:'Penyesuaian stok edit produk'});
+  }
+  resetProdFormState();
+ }else{
+  const id=Date.now();
+  S.p.push({id,name:n,price:finalPrice,cat:ct,emoji:em,barcode:bc,img:tempImg||'',variants:activeVars,options:opts,stock:finalStock});
+  resetProdFormState();
+  if(finalStock>0)S.m.push({ts:Date.now(),name:n,type:'in',qty:finalStock,note:'Stok awal'});
+ }
+ save();render();
+}
+
+function saveWarehouseMove(){
+ const pid=$('#wh_p')?$('#wh_p').value:'';
+ const type=$('#wh_t')?$('#wh_t').value:'in';
+ const qty=Number($('#wh_q')?$('#wh_q').value:0)||0;
+ const note=$('#wh_n')?$('#wh_n').value.trim():'';
+ const p=P(pid);
+ if(!p||!(qty>0)){alert('Pilih produk dan isi jumlah stok yang valid');return}
+ if(type==='out' && qty>(p.stock||0)){alert('Stok keluar melebihi stok tersedia ('+(p.stock||0)+')');return}
+ p.stock=Math.max(0,(p.stock||0)+(type==='in'?qty:-qty));
+ S.m.push({ts:Date.now(),name:p.name,type:type,qty:qty,note:note||(type==='in'?'Stok masuk gudang':'Stok keluar gudang')});
+ save();
+ whTab='hist';
+ render();
+}
+
+function vWarehouse(){
+ const whTabs=`<div class="tabs">${[['list','Daftar Produk Gudang'],['in','Catat Stok Masuk'],['out','Catat Stok Keluar'],['hist','Riwayat Barang']].map(([k,l])=>`<button class="tab ${whTab==k?'on':''}" onclick="whTab='${k}';render()">${l}</button>`).join('')}</div>`;
+ if(whTab==='list'){
+  return whTabs+`<div class="cd"><b>Rincian Produk di Gudang (${S.p.length})</b><div class="m" style="margin-top:4px">Semua produk yang ditambahkan otomatis terurai beserta stok dan variannya.</div>`+
+  (S.p.map(x=>{
+   const varsHtml=(Array.isArray(x.variants)&&x.variants.length)
+    ?`<div style="margin-top:6px;padding-left:8px;border-left:2px solid var(--pr)">`+x.variants.map(v=>`<div class="m">• <b>${esc(v.label)}</b> · stok <b>${esc(v.stock??0)}</b> · ${rp(v.price||x.price)}${v.barcode?` · barcode ${esc(v.barcode)}`:''}</div>`).join('')+`</div>`
+    :'';
+   return `<div class="r it" style="align-items:flex-start"><div class="r" style="gap:10px;justify-content:flex-start;align-items:flex-start"><div class="th">${pThumb(x)}</div><div><b>${esc(x.name)}</b><div class="m">${esc(x.cat)} · ${rp(x.price)}${x.barcode?' · barcode '+esc(x.barcode):''}</div>${varsHtml}</div></div><div style="text-align:right"><b>Stok ${esc(x.stock??0)}</b></div></div>`;
+  }).join('')||'<div class="m" style="margin-top:8px">Belum ada produk di gudang.</div>')+`</div>`;
+ }
+ if(whTab==='in' || whTab==='out'){
+  const isIn=whTab==='in';
+  return whTabs+`<div class="cd"><b>${isIn?'Catat Stok Masuk':'Catat Stok Keluar'}</b><div style="margin-top:10px">
+   <label class="m" style="display:block;margin-bottom:4px">Pilih produk</label>
+   <select id="wh_p">${S.p.map(x=>`<option value="${x.id}">${esc(x.name)} (stok saat ini: ${x.stock??0})</option>`).join('')}</select>
+   <input id="wh_t" type="hidden" value="${isIn?'in':'out'}">
+   <label class="m" style="display:block;margin-bottom:4px">Jumlah stok</label>
+   <input id="wh_q" type="number" min="1" inputmode="numeric" placeholder="Masukkan jumlah stok">
+   <label class="m" style="display:block;margin-bottom:4px">Catatan (opsional)</label>
+   <input id="wh_n" placeholder="${isIn?'Mis. Restock dari supplier':'Mis. Barang rusak / terpakai'}">
+   <button class="b" onclick="saveWarehouseMove()">${isIn?'Simpan Stok Masuk':'Simpan Stok Keluar'}</button>
+  </div></div>`;
+ }
+ const histRows=[...(S.m||[])].reverse();
+ return whTabs+`<div class="cd"><b>Riwayat Barang</b><div class="m" style="margin-top:4px">Tanggal, waktu, nama produk, dan pergerakan stok.</div>`+
+ (histRows.map(m=>`<div class="r it"><div><b>${esc(m.name)}</b><div class="m">${esc(fd(m.ts))} · ${esc(m.note||'-')}</div></div><div style="text-align:right"><b class="${m.type=='in'?'ok':'no'}">${m.type=='in'?'+':'−'}${esc(m.qty)}</b><div class="m">${m.type=='in'?'Stok masuk':'Stok keluar'}</div></div></div>`).join('')||'<div class="m" style="margin-top:8px">Belum ada riwayat barang.</div>')+`</div>`;
 }
 
 function saveP(){
