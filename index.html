@@ -207,7 +207,7 @@ const live=()=>S.s.filter(s=>!s.ret);
 const tier=c=>c.spent>=2e6?'Gold':c.spent>=5e5?'Silver':'Bronze';
 function menu(o){$('#sb').classList.toggle('open',o);$('#ov').classList.toggle('open',o)}
 let ME=null,pwId=0;
-const can=p=>ME&&(ME.role=='Admin'||(ME.role=='Manajer'&&!['users','settings'].includes(p))||(ME.role=='Kasir'&&['dash','closing','customers','orders'].includes(p)));
+const can=p=>ME&&(ME.role=='Admin'||(ME.role=='Manajer'&&!['users','settings'].includes(p))||(ME.role=='Kasir'&&['dash','closing','warehouse','customers','orders'].includes(p)));
 async function hs(s){try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('posy:'+s));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}catch(e){let h=5381;for(const c of 'posy:'+s)h=(h*33+c.charCodeAt(0))>>>0;return 'x'+h}}
 function gate(){
  $('#sb').style.display='none';menu(0);
@@ -751,93 +751,12 @@ function handleImg(inp){
  r.readAsDataURL(f);
 }
 function parseVariants(raw){
- return String(raw||'').split(',').map(s=>s.trim()).filter(Boolean).map(part=>{
-  const idx=part.lastIndexOf(':');
-  if(idx>-1){
-   const lbl=part.slice(0,idx).trim()||'Varian';
-   const pr=Number(part.slice(idx+1).replace(/[^0-9]/g,''));
-   return {label:lbl,price:pr>0?pr:0};
-  }
-  return {label:part,price:0};
- }).filter(v=>v.price>0);
-}
-function parseOptions(raw){
- return String(raw||'').split(',').map(s=>s.trim()).filter(Boolean);
-}
-function formatVarsInput(arr){
- return Array.isArray(arr)?arr.map(v=>`${v.label}:${v.price}`).join(', '):'';
-}
-function formatOptsInput(arr){
- return Array.isArray(arr)?arr.join(', '):'';
-}
-
-function parseVariants(raw){
- return String(raw||'').split(',').map(s=>s.trim()).filter(Boolean).map(part=>{
-  const idx=part.lastIndexOf(':');
-  if(idx>-1){
-   const lbl=part.slice(0,idx).trim()||'Varian';
-   const pr=Number(part.slice(idx+1).replace(/[^0-9]/g,''));
-   return {label:lbl,price:pr>0?pr:0,stock:0};
-  }
-  return {label:part,price:0,stock:0};
- }).filter(v=>v.price>0);
-}
-function parseOptions(raw){
- return String(raw||'').split(',').map(s=>s.trim()).filter(Boolean);
-}
-function formatVarsInput(arr){
- return Array.isArray(arr)?arr.map(v=>`${v.label}:${v.price}`).join(', '):'';
-}
-function formatOptsInput(arr){
- return Array.isArray(arr)?arr.join(', '):'';
-}
-function syncVarRowsFromInputs(){
- if($('#pv'))tempVars=$('#pv').value;
- if($('#po'))tempOpts=$('#po').value;
- const els=[...document.querySelectorAll('[data-vrow]')];
- if(els.length){
-  varRows=els.map(row=>{
-   const idx=Number(row.getAttribute('data-vrow'));
-   const lbl=(row.querySelector('.vr-name')?row.querySelector('.vr-name').value.trim():'')||`Varian ${idx+1}`;
-   const stk=Math.max(0,Number(row.querySelector('.vr-stock')?row.querySelector('.vr-stock').value:0)||0);
-   const prc=Math.max(0,Number(row.querySelector('.vr-price')?row.querySelector('.vr-price').value:0)||0);
-   return {label:lbl,stock:stk,price:prc};
-  });
- }
-}
-function toggleVarMode(on){
- syncVarRowsFromInputs();
- varEnabled=!!on;
- if(varEnabled && !varRows.length){
-  const fromText=parseVariants(tempVars);
-  const baseP=Number($('#pp')?$('#pp').value:0)||0;
-  const baseS=Math.max(0,Number($('#ps')?$('#ps').value:0)||0);
-  varRows=fromText.length?fromText:[{label:'',stock:baseS,price:baseP}];
- }
- render();
-}
-function addVarRow(){
- syncVarRowsFromInputs();
- varRows.push({label:'',stock:0,price:Number($('#pp')?$('#pp').value:0)||0});
- render();
-}
-function removeVarRow(i){
- syncVarRowsFromInputs();
- varRows.splice(i,1);
- if(!varRows.length)varRows=[{label:'',stock:0,price:0}];
- render();
-}
-function resetProdFormState(){
- editId=null;tempImg='';tempVars='';tempOpts='';varEnabled=false;varRows=[];
-}
-
-function parseVariants(raw){
  return String(raw||'').split(',').map(s=>s.trim()).filter(Boolean).map((part,i)=>{
   const idx=part.lastIndexOf(':');
   if(idx>-1){
    const lbl=part.slice(0,idx).trim()||`Varian ${i+1}`;
-   const pr=Number(part.slice(idx+1).replace(/[^0-9]/g,''));
-   return {label:lbl,price:pr>0?pr:0,stock:0,barcode:''};
+   const pr=parseInt(part.slice(idx+1).replace(/[^0-9]/g,''),10)||0;
+   return {label:lbl,price:pr,stock:0,barcode:''};
   }
   return {label:part,price:0,stock:0,barcode:''};
  }).filter(v=>v.label||v.price>0);
@@ -851,43 +770,39 @@ function formatVarsInput(arr){
 function formatOptsInput(arr){
  return Array.isArray(arr)?arr.join(', '):'';
 }
-function syncVarRowsFromInputs(){
- if($('#pv'))tempVars=$('#pv').value;
- if($('#po'))tempOpts=$('#po').value;
- const els=[...document.querySelectorAll('[data-vrow]')];
- if(els.length){
-  varRows=els.map((row,idx)=>{
-   const lbl=(row.querySelector('.vr-name')?row.querySelector('.vr-name').value.trim():'')||'';
-   const stk=Math.max(0,Number(row.querySelector('.vr-stock')?row.querySelector('.vr-stock').value:0)||0);
-   const prc=Math.max(0,Number(row.querySelector('.vr-price')?row.querySelector('.vr-price').value:0)||0);
-   const bc=(row.querySelector('.vr-bar')?row.querySelector('.vr-bar').value.trim():'')||'';
-   return {label:lbl||`Varian ${idx+1}`,stock:stk,price:prc,barcode:bc};
-  });
+
+function updVarField(idx,field,val){
+ if(!varRows[idx])varRows[idx]={label:'',stock:0,price:0,barcode:''};
+ if(field==='stock'||field==='price'){
+  varRows[idx][field]=Math.max(0,parseInt(val,10)||0);
+ }else{
+  varRows[idx][field]=val;
  }
 }
+
 function toggleVarMode(on){
- syncVarRowsFromInputs();
  varEnabled=!!on;
  if(varEnabled && !varRows.length){
   const fromText=parseVariants(tempVars);
-  const baseP=Number($('#pp')?$('#pp').value:0)||0;
-  const baseS=Math.max(0,Number($('#ps')?$('#ps').value:0)||0);
-  const baseB=($('#pb')?$('#pb').value.trim():'')||'';
+  const baseP=parseInt($('#pp')?.value,10)||0;
+  const baseS=Math.max(0,parseInt($('#ps')?.value,10)||0);
+  const baseB=($('#pb')?.value||'').trim();
   varRows=fromText.length?fromText:[{label:'',stock:baseS,price:baseP,barcode:baseB}];
  }
  render();
 }
+
 function addVarRow(){
- syncVarRowsFromInputs();
- varRows.push({label:'',stock:0,price:Number($('#pp')?$('#pp').value:0)||0,barcode:''});
+ varRows.push({label:'',stock:0,price:parseInt($('#pp')?.value,10)||0,barcode:''});
  render();
 }
+
 function removeVarRow(i){
- syncVarRowsFromInputs();
  varRows.splice(i,1);
  if(!varRows.length)varRows=[{label:'',stock:0,price:0,barcode:''}];
  render();
 }
+
 function resetProdFormState(){
  editId=null;tempImg='';tempVars='';tempOpts='';varEnabled=false;varRows=[];
 }
@@ -898,7 +813,12 @@ function startEditP(id){
  tempVars=p&&p.variants?formatVarsInput(p.variants):'';
  tempOpts=p&&p.options?formatOptsInput(p.options):'';
  varEnabled=!!(p&&Array.isArray(p.variants)&&p.variants.length);
- varRows=varEnabled?p.variants.map(v=>({label:v.label||'',stock:Number(v.stock||0),price:Number(v.price||p.price||0),barcode:v.barcode||''})):[];
+ varRows=varEnabled?p.variants.map(v=>({
+  label:v.label||'',
+  stock:Math.max(0,parseInt(v.stock,10)||0),
+  price:Math.max(0,parseInt(v.price||p.price,10)||0),
+  barcode:v.barcode||''
+ })):[];
  pt='list';
  render();$('#mn').scrollTop=0;
 }
@@ -912,10 +832,10 @@ function vProd(){
 
  const varRowsHtml=varRows.map((vr,i)=>`<div data-vrow="${i}" style="margin-top:8px;padding:10px;border:1px solid var(--br);border-radius:10px;background:var(--bg)">
   <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
-   <div><label class="m" style="display:block;margin-bottom:4px">Nama variasi</label><input class="vr-name" style="margin:0" placeholder="Mis. 100 gram" value="${esc(vr.label||'')}"></div>
-   <div><label class="m" style="display:block;margin-bottom:4px">Stok</label><input class="vr-stock" type="number" min="0" inputmode="numeric" style="margin:0" placeholder="0" value="${esc(vr.stock??0)}"></div>
-   <div><label class="m" style="display:block;margin-bottom:4px">Harga (Rp)</label><input class="vr-price" type="number" min="0" inputmode="numeric" style="margin:0" placeholder="0" value="${esc(vr.price||'')}"></div>
-   <div><label class="m" style="display:block;margin-bottom:4px">Barcode</label><input class="vr-bar" style="margin:0" placeholder="Opsional" value="${esc(vr.barcode||'')}"></div>
+   <div><label class="m" style="display:block;margin-bottom:4px">Nama variasi</label><input class="vr-name" style="margin:0" placeholder="Mis. 100 gram" value="${esc(vr.label||'')}" oninput="updVarField(${i},'label',this.value)"></div>
+   <div><label class="m" style="display:block;margin-bottom:4px">Stok</label><input class="vr-stock" type="number" min="0" inputmode="numeric" style="margin:0" placeholder="0" value="${vr.stock!==undefined&&vr.stock!==null?vr.stock:''}" oninput="updVarField(${i},'stock',this.value)"></div>
+   <div><label class="m" style="display:block;margin-bottom:4px">Harga (Rp)</label><input class="vr-price" type="number" min="0" inputmode="numeric" style="margin:0" placeholder="0" value="${vr.price||''}" oninput="updVarField(${i},'price',this.value)"></div>
+   <div><label class="m" style="display:block;margin-bottom:4px">Barcode</label><input class="vr-bar" style="margin:0" placeholder="Opsional" value="${esc(vr.barcode||'')}" oninput="updVarField(${i},'barcode',this.value)"></div>
   </div>
   <div style="margin-top:8px;text-align:right"><button type="button" class="b s" style="padding:5px 10px" onclick="removeVarRow(${i})">Hapus variasi</button></div>
  </div>`).join('');
@@ -946,10 +866,6 @@ function vProd(){
   <div style="height:8px"></div>
   <label class="m" style="display:block;margin-bottom:4px">Kategori</label>
   <input id="pk" placeholder="Mis. Kopi" value="${e?esc(e.cat):''}">
-  <label class="m" style="display:block;margin-bottom:4px">Variasi dan harga (opsional)</label>
-  <input id="pv" placeholder="Mis. 100 gram:12000, 300 gram:30000" value="${esc(tempVars)}" oninput="tempVars=this.value">
-  <label class="m" style="display:block;margin-bottom:4px">Pilihan bentuk / opsi produk (opsional)</label>
-  <input id="po" placeholder="Mis. Bubuk, Kasar, Biji" value="${esc(tempOpts)}" oninput="tempOpts=this.value">
   <label class="m" style="display:block;margin-bottom:4px">Emoji produk (opsional)</label>
   <input id="pe" placeholder="Mis. ☕" value="${e?esc(e.emoji):''}">
  </div>
@@ -966,24 +882,32 @@ function vProd(){
 }
 
 function saveP(){
- syncVarRowsFromInputs();
- const n=($('#pn')?$('#pn').value.trim():'');
- const baseInp=Number($('#pp')?$('#pp').value:0)||0;
- const retailInp=(!varEnabled && $('#pe_retail'))?(Number($('#pe_retail').value)||0):0;
- const textVars=parseVariants(tempVars);
- const opts=parseOptions(tempOpts);
+ const domRows=[...document.querySelectorAll('[data-vrow]')];
+ if(domRows.length){
+  varRows=domRows.map((row,idx)=>({
+   label:(row.querySelector('.vr-name')?.value||'').trim()||`Varian ${idx+1}`,
+   stock:Math.max(0,parseInt(row.querySelector('.vr-stock')?.value,10)||0),
+   price:Math.max(0,parseInt(row.querySelector('.vr-price')?.value,10)||0),
+   barcode:(row.querySelector('.vr-bar')?.value||'').trim()
+  }));
+ }
+ const n=($('#pn')?.value||'').trim();
+ const baseInp=parseInt($('#pp')?.value,10)||0;
+ const retailInp=(!varEnabled && $('#pe_retail'))?(parseInt($('#pe_retail').value,10)||0):0;
+ const textVars=parseVariants($('#pv')?.value||tempVars);
+ const opts=parseOptions($('#po')?.value||tempOpts);
 
  const activeVars=varEnabled
   ?varRows.map((r,i)=>({
     label:(r.label||'').trim()||`Varian ${i+1}`,
-    price:(Number(r.price)>0)?Number(r.price):(baseInp>0?baseInp:0),
-    stock:Math.max(0,Number(r.stock)||0),
+    price:(parseInt(r.price,10)>0)?parseInt(r.price,10):(baseInp>0?baseInp:0),
+    stock:Math.max(0,parseInt(r.stock,10)||0),
     barcode:(r.barcode||'').trim()
    }))
   :textVars.map((v,i)=>({
     label:v.label||`Varian ${i+1}`,
-    price:(Number(v.price)>0)?Number(v.price):baseInp,
-    stock:Math.max(0,Number(v.stock)||0),
+    price:(parseInt(v.price,10)>0)?parseInt(v.price,10):baseInp,
+    stock:Math.max(0,parseInt(v.stock,10)||0),
     barcode:(v.barcode||'').trim()
    }));
 
@@ -997,16 +921,16 @@ function saveP(){
  if(varEnabled && !activeVars.length){alert('Tambahkan minimal satu baris variasi saat mode Tambah varian aktif');return}
 
  const finalStock=varEnabled
-  ?activeVars.reduce((a,r)=>a+(Number(r.stock)||0),0)
-  :Math.max(0,Number($('#ps')?$('#ps').value:(editId&&P(editId)?P(editId).stock:0))||0);
+  ?activeVars.reduce((a,r)=>a+(parseInt(r.stock,10)||0),0)
+  :Math.max(0,parseInt($('#ps')?.value,10)||(editId&&P(editId)?parseInt(P(editId).stock,10)||0:0));
 
- const ct=($('#pk')?$('#pk').value.trim():'')||'Umum';
- const em=($('#pe')?$('#pe').value.trim():'')||'📦';
- const bc=($('#pb')?$('#pb').value.trim():'')||(activeVars.find(v=>v.barcode)?.barcode||'');
+ const ct=($('#pk')?.value||'').trim()||'Umum';
+ const em=($('#pe')?.value||'').trim()||'📦';
+ const bc=($('#pb')?.value||'').trim()||(activeVars.find(v=>v.barcode)?.barcode||'');
 
  if(editId){
   const prevP=P(editId);
-  const prevStock=prevP?Number(prevP.stock||0):0;
+  const prevStock=prevP?parseInt(prevP.stock,10)||0:0;
   Object.assign(prevP,{name:n,price:finalPrice,cat:ct,emoji:em,barcode:bc,img:tempImg||'',variants:activeVars,options:opts,stock:finalStock});
   if(finalStock!==prevStock){
    const diff=finalStock-prevStock;
@@ -1019,122 +943,6 @@ function saveP(){
   resetProdFormState();
   if(finalStock>0)S.m.push({ts:Date.now(),name:n,type:'in',qty:finalStock,note:'Stok awal'});
  }
- save();render();
-}
-
-function saveWarehouseMove(){
- const pid=$('#wh_p')?$('#wh_p').value:'';
- const type=$('#wh_t')?$('#wh_t').value:'in';
- const qty=Number($('#wh_q')?$('#wh_q').value:0)||0;
- const note=$('#wh_n')?$('#wh_n').value.trim():'';
- const p=P(pid);
- if(!p||!(qty>0)){alert('Pilih produk dan isi jumlah stok yang valid');return}
- if(type==='out' && qty>(p.stock||0)){alert('Stok keluar melebihi stok tersedia ('+(p.stock||0)+')');return}
- p.stock=Math.max(0,(p.stock||0)+(type==='in'?qty:-qty));
- S.m.push({ts:Date.now(),name:p.name,type:type,qty:qty,note:note||(type==='in'?'Stok masuk gudang':'Stok keluar gudang')});
- save();
- whTab='hist';
- render();
-}
-
-function vWarehouse(){
- const whTabs=`<div class="tabs">${[['list','Daftar Produk Gudang'],['in','Catat Stok Masuk'],['out','Catat Stok Keluar'],['hist','Riwayat Barang']].map(([k,l])=>`<button class="tab ${whTab==k?'on':''}" onclick="whTab='${k}';render()">${l}</button>`).join('')}</div>`;
- if(whTab==='list'){
-  return whTabs+`<div class="cd"><b>Rincian Produk di Gudang (${S.p.length})</b><div class="m" style="margin-top:4px">Semua produk yang ditambahkan otomatis terurai beserta stok dan variannya.</div>`+
-  (S.p.map(x=>{
-   const varsHtml=(Array.isArray(x.variants)&&x.variants.length)
-    ?`<div style="margin-top:6px;padding-left:8px;border-left:2px solid var(--pr)">`+x.variants.map(v=>`<div class="m">• <b>${esc(v.label)}</b> · stok <b>${esc(v.stock??0)}</b> · ${rp(v.price||x.price)}${v.barcode?` · barcode ${esc(v.barcode)}`:''}</div>`).join('')+`</div>`
-    :'';
-   return `<div class="r it" style="align-items:flex-start"><div class="r" style="gap:10px;justify-content:flex-start;align-items:flex-start"><div class="th">${pThumb(x)}</div><div><b>${esc(x.name)}</b><div class="m">${esc(x.cat)} · ${rp(x.price)}${x.barcode?' · barcode '+esc(x.barcode):''}</div>${varsHtml}</div></div><div style="text-align:right"><b>Stok ${esc(x.stock??0)}</b></div></div>`;
-  }).join('')||'<div class="m" style="margin-top:8px">Belum ada produk di gudang.</div>')+`</div>`;
- }
- if(whTab==='in' || whTab==='out'){
-  const isIn=whTab==='in';
-  return whTabs+`<div class="cd"><b>${isIn?'Catat Stok Masuk':'Catat Stok Keluar'}</b><div style="margin-top:10px">
-   <label class="m" style="display:block;margin-bottom:4px">Pilih produk</label>
-   <select id="wh_p">${S.p.map(x=>`<option value="${x.id}">${esc(x.name)} (stok saat ini: ${x.stock??0})</option>`).join('')}</select>
-   <input id="wh_t" type="hidden" value="${isIn?'in':'out'}">
-   <label class="m" style="display:block;margin-bottom:4px">Jumlah stok</label>
-   <input id="wh_q" type="number" min="1" inputmode="numeric" placeholder="Masukkan jumlah stok">
-   <label class="m" style="display:block;margin-bottom:4px">Catatan (opsional)</label>
-   <input id="wh_n" placeholder="${isIn?'Mis. Restock dari supplier':'Mis. Barang rusak / terpakai'}">
-   <button class="b" onclick="saveWarehouseMove()">${isIn?'Simpan Stok Masuk':'Simpan Stok Keluar'}</button>
-  </div></div>`;
- }
- const histRows=[...(S.m||[])].reverse();
- return whTabs+`<div class="cd"><b>Riwayat Barang</b><div class="m" style="margin-top:4px">Tanggal, waktu, nama produk, dan pergerakan stok.</div>`+
- (histRows.map(m=>`<div class="r it"><div><b>${esc(m.name)}</b><div class="m">${esc(fd(m.ts))} · ${esc(m.note||'-')}</div></div><div style="text-align:right"><b class="${m.type=='in'?'ok':'no'}">${m.type=='in'?'+':'−'}${esc(m.qty)}</b><div class="m">${m.type=='in'?'Stok masuk':'Stok keluar'}</div></div></div>`).join('')||'<div class="m" style="margin-top:8px">Belum ada riwayat barang.</div>')+`</div>`;
-}
-
-function saveP(){
- syncVarRowsFromInputs();
- const n=$('#pn').value.trim();
- const baseInp=Number($('#pp')?$('#pp').value:0)||0;
- const retailInp=(!varEnabled && $('#pe_retail'))?(Number($('#pe_retail').value)||0):0;
- const textVars=parseVariants(tempVars);
- const opts=parseOptions(tempOpts);
- const activeVars=varEnabled
-  ?varRows.filter(r=>r.label||r.price>0).map((r,i)=>({
-    label:r.label||`Varian ${i+1}`,
-    price:r.price>0?r.price:(baseInp>0?baseInp:0),
-    stock:Math.max(0,Number(r.stock)||0)
-   }))
-  :textVars;
-
- const finalPrice=varEnabled
-  ?(activeVars[0]&&activeVars[0].price>0?activeVars[0].price:baseInp)
-  :(retailInp>0?retailInp:(baseInp>0?baseInp:(activeVars[0]?activeVars[0].price:0)));
-
- if(!n||!(finalPrice>0)){alert('Isi nama produk serta harga dasar atau harga eceran');return}
- if(varEnabled && !activeVars.length){alert('Tambahkan minimal satu varian saat mode Tambah varian aktif');return}
-
- const finalStock=varEnabled
-  ?activeVars.reduce((a,r)=>a+(Number(r.stock)||0),0)
-  :Math.max(0,Number($('#ps')?$('#ps').value:(editId&&P(editId)?P(editId).stock:0))||0);
-
- const ct=$('#pk').value.trim()||'Umum',em=$('#pe').value.trim()||'📦',bc=($('#pb')?$('#pb').value.trim():'');
-
- if(editId){
-  const prevP=P(editId);
-  const prevStock=prevP?Number(prevP.stock||0):0;
-  Object.assign(prevP,{name:n,price:finalPrice,cat:ct,emoji:em,barcode:bc,img:tempImg||'',variants:activeVars,options:opts,stock:finalStock});
-  if(finalStock!==prevStock){
-   const diff=finalStock-prevStock;
-   S.m.push({ts:Date.now(),name:n,type:diff>0?'in':'out',qty:Math.abs(diff),note:'Penyesuaian stok edit produk'});
-  }
-  resetProdFormState();
- }else{
-  const id=Date.now();
-  S.p.push({id,name:n,price:finalPrice,cat:ct,emoji:em,barcode:bc,img:tempImg||'',variants:activeVars,options:opts,stock:finalStock});
-  resetProdFormState();
-  if(finalStock>0)S.m.push({ts:Date.now(),name:n,type:'in',qty:finalStock,note:'Stok awal'});
- }
- save();render();
-}
-
-function saveP(){
- const n=$('#pn').value.trim(),pr=$('#pp').value;
- const vars=parseVariants($('#pv')?$('#pv').value:tempVars);
- const opts=parseOptions($('#po')?$('#po').value:tempOpts);
- const basePrice=(+pr>0)?+pr:(vars[0]?vars[0].price:0);
- if(!n||!(basePrice>0)){alert('Isi nama produk serta harga (atau isi variasi dengan harga)');return}
- const ct=$('#pk').value.trim()||'Umum',em=$('#pe').value.trim()||'📦',bc=($('#pb')?$('#pb').value.trim():'');
- if(editId){
-  Object.assign(P(editId),{name:n,price:basePrice,cat:ct,emoji:em,barcode:bc,img:tempImg||'',variants:vars,options:opts});
-  editId=null;tempImg='';tempVars='';tempOpts='';
- }else{
-  const st=+($('#ps').value||0),id=Date.now();
-  S.p.push({id,name:n,price:basePrice,cat:ct,emoji:em,barcode:bc,img:tempImg||'',variants:vars,options:opts,stock:st});
-  tempImg='';tempVars='';tempOpts='';
-  if(st>0)S.m.push({ts:Date.now(),name:n,type:'in',qty:st,note:'Stok awal'});
- }
- save();render();
-}
-function saveP(){
- const n=$('#pn').value.trim(),pr=$('#pp').value;if(!n||pr===''){alert('Isi nama dan harga');return}
- const ct=$('#pk').value.trim()||'Umum',em=$('#pe').value.trim()||'📦',bc=($('#pb')?$('#pb').value.trim():'');
- if(editId){Object.assign(P(editId),{name:n,price:+pr,cat:ct,emoji:em,barcode:bc,img:tempImg||''});editId=null;tempImg=''}
- else{const st=+($('#ps').value||0),id=Date.now();S.p.push({id,name:n,price:+pr,cat:ct,emoji:em,barcode:bc,img:tempImg||'',stock:st});tempImg='';if(st>0)S.m.push({ts:Date.now(),name:n,type:'in',qty:st,note:'Stok awal'})}
  save();render();
 }
 function saveM(){
