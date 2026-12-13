@@ -148,13 +148,18 @@ button:active,.btn:active,[role="button"]:active{transform:scale(0.965)}
 <div id="modal"><div id="mb"></div></div>
 <script>
  (function initPosyMotion(){
+  const removeSplash = () => {
+    const el = document.getElementById('posySplash');
+    if (el) el.remove();
+  };
+  window.addEventListener('error', removeSplash);
   if(!document.getElementById('posySplash')){
     const sp = document.createElement('div');
     sp.id = 'posySplash';
     sp.innerHTML = '<div class="sp-logo">PM</div><div class="sp-title">PosyMart Kasir</div><div class="sp-sub">Menyiapkan ruang kerja toko...</div>';
     document.body.appendChild(sp);
-    setTimeout(()=> sp.classList.add('hide'), 520);
-    setTimeout(()=> sp.remove(), 1050);
+    setTimeout(()=> sp.classList.add('hide'), 450);
+    setTimeout(removeSplash, 900);
   }
   function animateMainViews(){
   const act=document.activeElement;
@@ -546,7 +551,7 @@ function vDash(){
  <div class="r m"><span>Pajak (${S.cfg.tax}%)</span><span>${rp(k.tx)}</span></div>
  <div class="r" style="margin:10px 0;padding-top:10px;border-top:1px solid var(--br)"><b>Total</b><span class="tot">${rp(k.total)}</span></div>
  <div class="r"><button class="b g" style="flex:1" onclick="cart={};note='';showN=false;redeem=false;render()">Kosongkan</button><button class="b" style="flex:2" onclick="${ids.length?'openPay()':''}">Bayar ${rp(k.total)}</button></div></div>
- <div class="cd"><div class="r" style="margin-bottom:10px"><div class="tabs" style="margin:0;flex:1">${cats.map(x=>`<button class="tab ${cat==x?'on':''}" onclick="cat='${x}';render()">${esc(x)}</button>`).join('')}</div><button class="b s" style="white-space:nowrap" onclick="openScanner('cart')">📷 Scan Produkmu</button></div>
+ <div class="cd"><div class="r" style="margin-bottom:10px"><div class="tabs" style="margin:0;flex:1">${cats.map(x=>`<button class="tab ${cat==x?'on':''}" onclick="cat=decodeURIComponent('${encodeURIComponent(x)}');render()">${esc(x)}</button>`).join('')}</div><button class="b s" style="white-space:nowrap" onclick="openScanner('cart')">📷 Scan Produkmu</button></div>
  <div class="gr">${L.map(p=>{const isOut=(p.stock||0)<=getCartQtyForProduct(p.id);return `<div class="pc ${isOut?'o':''}" onclick="add(${p.id})"><div class="th">${pThumb(p)}</div><b style="font-size:13px">${esc(p.name)}</b><div class="m">${rp(p.price)}${p.stock<=5?' · sisa '+p.stock:''}</div>${p.barcode?`<div class="m" style="font-size:10px">▮ ${esc(p.barcode)}</div>`:''}<span class="pl">+</span></div>`}).join('')||'<div class="m">Produk tidak ditemukan.</div>'}</div></div></div>`;
 }
 function add(id){
@@ -655,16 +660,17 @@ function applyAppTheme(hex){
  const lum=(0.299*r+0.587*g+0.114*b)/255;
  if(lum>0.82){
   root.setAttribute('data-theme','light');
-  root.style.setProperty('--bg',clean==='#FFFFFF'?'#f6f8f9':clean);
+  root.style.setProperty('--bg','#eef3f4');
   root.style.setProperty('--cd','#ffffff');
   root.style.setProperty('--tx','#1d2b2e');
   root.style.setProperty('--mu','#64748b');
-  root.style.setProperty('--br','#e2e8f0');
+  root.style.setProperty('--br','#dce5e7');
   root.style.setProperty('--pr','#2a9d93');
   root.style.setProperty('--pd','#1f7a72');
-  root.style.setProperty('--pl','#e6f4f2');
+  root.style.setProperty('--pl','#e3f4f2');
   if(sb)sb.style.background='linear-gradient(180deg,#3fb1a7,#2a9d93)';
- }else if(lum<0.22){
+ }
+ else if(lum<0.22){
   root.setAttribute('data-theme','dark');
   root.style.setProperty('--bg',clean);
   root.style.setProperty('--cd',shiftHex(clean,14));
@@ -1946,7 +1952,7 @@ const bk=S.spBackup;
   (list.map(sp=>{
    const isAct=sp.active!==false;
    const st=supStats(sp.id);
-   return `<div class="r it" style="${isAct?'':'opacity:.6'}"><div><b>${esc(sp.name)}</b> <span class="tg">${isAct?'Aktif':'Nonaktif'}</span><div class="m">${esc(sp.phone||'Tanpa WA')}${sp.goods?' · '+esc(sp.goods):''}</div>${sp.addr?`<div class="m">Alamat: ${esc(sp.addr)}</div>`:''}${sp.bank?`<div class="m">Rekening: ${esc(sp.bank)}</div>`:''}<div class="m">Total beli: <b>${rp(st.totalBuy)}</b> · Sisa hutang: <b class="${st.debt>0?'no':'ok'}">${rp(st.debt)}</b></div></div><div style="display:flex;flex-direction:column;gap:4px"><button class="b s" onclick="startEditSup(${sp.id})">Edit</button><button class="b s" onclick="toggleSupActive(${sp.id})">${isAct?'Nonaktifkan':'Aktifkan'}</button><button class="b s" onclick="ask('sp${sp.id}',()=>{S.sp=S.sp.filter(y=>y.id!=${sp.id});createInternalBackup(true);render()})">${armed=='sp'+sp.id?'Yakin?':'Hapus'}</button></div></div>`;
+   return `<div class="r it" style="${isAct?'':'opacity:.6'}"><div><b>${esc(sp.name)}</b> <span class="tg">${isAct?'Aktif':'Nonaktif'}</span><div class="m">${esc(sp.phone||'Tanpa WA')}${sp.goods?' · '+esc(sp.goods):''}</div>${sp.addr?`<div class="m">Alamat: ${esc(sp.addr)}</div>`:''}${sp.bank?`<div class="m">Rekening: ${esc(sp.bank)}</div>`:''}<div class="m">Total beli: <b>${rp(st.totalBuy)}</b> · Sisa hutang: <b class="${st.debt>0?'no':'ok'}">${rp(st.debt)}</b></div></div><div style="display:flex;flex-direction:column;gap:4px"><button class="b s" onclick="startEditSup(${sp.id})">Edit</button><button class="b s" onclick="toggleSupActive(${sp.id})">${isAct?'Nonaktifkan':'Aktifkan'}</button><button class="b s" onclick="ask('sp${sp.id}',()=>{S.sp=S.sp.filter(y=>String(y.id)!==String('${sp.id}'));createInternalBackup(true);render()})">${armed=='sp'+sp.id?'Yakin?':'Hapus'}</button></div></div>`;
   }).join('')||'<div class="m">Belum ada data supplier.</div>')+
   `</div></div>`;
 }
@@ -1992,7 +1998,7 @@ function openCS(){
 
 function vCust(){
  return `<div class="cd"><b>Daftarkan member baru</b><div style="margin-top:8px"><input id="cn" placeholder="Nama pelanggan"><input id="cp" type="tel" placeholder="No. HP / WhatsApp"><button class="b" onclick="saveC()">Daftarkan</button></div><div class="m" style="margin-top:8px">Setiap Rp10.000 belanja = 1 poin. 100 poin bisa ditukar Rp10.000. Tier: Bronze, Silver (belanja ≥ Rp500rb), Gold (≥ Rp2jt).</div></div>`+
- S.c.map(c=>`<div class="cd r"><div><b>${esc(c.name)}</b> <span class="tg">${tier(c)}</span><div class="m">${esc(c.phone||'-')} · ${c.visits||0} kunjungan · belanja ${rp(c.spent)}</div></div><div style="text-align:right"><b>${c.pts}</b><div class="m">poin</div><button class="b s" style="margin-top:4px" onclick="ask('c${c.id}',()=>{S.c=S.c.filter(y=>y.id!=${c.id});save();render()})">${armed=='c'+c.id?'Yakin?':'Hapus'}</button></div></div>`).join('')||'<div class="m">Belum ada member.</div>';
+ S.c.map(c=>`<div class="cd r"><div><b>${esc(c.name)}</b> <span class="tg">${tier(c)}</span><div class="m">${esc(c.phone||'-')} · ${c.visits||0} kunjungan · belanja ${rp(c.spent)}</div></div><div style="text-align:right"><b>${c.pts}</b><div class="m">poin</div><button class="b s" style="margin-top:4px" onclick="ask('c${c.id}',()=>{S.c=S.c.filter(y=>String(y.id)!==String('${c.id}'));save();render()})">${armed=='c'+c.id?'Yakin?':'Hapus'}</button></div></div>`).join('')||'<div class="m">Belum ada member.</div>';
 }
 function saveC(){const n=$('#cn').value.trim();if(!n){alert('Isi nama');return}S.c.push({id:Date.now(),name:n,phone:$('#cp').value.trim(),pts:0,spent:0,visits:0,ts:Date.now()});save();render()}
 function vOrd(){
@@ -2024,11 +2030,11 @@ function retur(id){
 function vRet(){const L=S.s.filter(s=>s.ret).reverse();return L.map(s=>`<div class="cd r"><div><b>Retur #${s.id}</b><div class="m">${fd(s.rts||s.ts)} · ${s.items.map(i=>i.qty+'× '+esc(i.name)).join(', ')}</div></div><b class="no">${rp(s.total)}</b></div>`).join('')||'<div class="cd m">Belum ada retur. Retur dilakukan dari menu Pesanan; stok otomatis kembali.</div>'}
 function vDisc(){
  return `<div class="cd"><b>Buat diskon</b><div style="margin-top:8px"><input id="dn" placeholder="Nama diskon (mis. Promo Akhir Pekan)"><input id="dp" type="number" inputmode="numeric" placeholder="Persen (%)"><button class="b" onclick="const n=$('#dn').value.trim(),p=+$('#dp').value;if(n&&p>0&&p<=100){S.d.push({id:Date.now(),name:n,pct:p});save();render()}else alert('Isi nama dan persen 1-100')">Tambah</button></div></div>`+
- S.d.map(d=>`<div class="cd r"><div><b>${esc(d.name)}</b><div class="m">${d.pct}% dari subtotal</div></div><button class="b s" onclick="ask('d${d.id}',()=>{S.d=S.d.filter(y=>y.id!=${d.id});save();render()})">${armed=='d'+d.id?'Yakin?':'Hapus'}</button></div>`).join('');
+ S.d.map(d=>`<div class="cd r"><div><b>${esc(d.name)}</b><div class="m">${d.pct}% dari subtotal</div></div><button class="b s" onclick="ask('d${d.id}',()=>{S.d=S.d.filter(y=>String(y.id)!==String('${d.id}'));save();render()})">${armed=='d'+d.id?'Yakin?':'Hapus'}</button></div>`).join('');
 }
 function vUser(){
  return `<div class="cd"><b>Tambah pengguna</b><div style="margin-top:8px"><input id="un" placeholder="Nama"><input id="up" type="password" placeholder="Password (min. 4 karakter)"><select id="ur"><option>Kasir</option><option>Admin</option><option>Manajer</option></select><button class="b" onclick="addU()">Tambah</button></div></div>`+
- S.u.map((u,i)=>`<div class="cd r"><div class="r" style="gap:10px"><div class="av" style="background:var(--pr);color:#fff">${esc(u.name[0])}</div><div><b>${esc(u.name)}</b><div class="m">${esc(u.role)}${u.h?'':' · belum ada password'}</div>${pwId==u.id?`<input id="np" type="password" placeholder="Password baru" style="margin:6px 0 0"><button class="b s" style="margin-top:4px" onclick="setPw(${u.id})">Simpan</button>`:`<button class="b s" style="margin-top:4px" onclick="pwId=${u.id};render()">Atur password</button>`}</div></div>${i?`<button class="b s" onclick="ask('u${u.id}',()=>{S.u=S.u.filter(y=>y.id!=${u.id});save();render()})">${armed=='u'+u.id?'Yakin?':'Hapus'}</button>`:''}</div>`).join('');
+ S.u.map((u,i)=>`<div class="cd r"><div class="r" style="gap:10px"><div class="av" style="background:var(--pr);color:#fff">${esc(u.name[0])}</div><div><b>${esc(u.name)}</b><div class="m">${esc(u.role)}${u.h?'':' · belum ada password'}</div>${pwId==u.id?`<input id="np" type="password" placeholder="Password baru" style="margin:6px 0 0"><button class="b s" style="margin-top:4px" onclick="setPw(${u.id})">Simpan</button>`:`<button class="b s" style="margin-top:4px" onclick="pwId=${u.id};render()">Atur password</button>`}</div></div>${i?`<button class="b s" onclick="ask('u${u.id}',()=>{S.u=S.u.filter(y=>String(y.id)!==String('${u.id}'));save();render()})">${armed=='u'+u.id?'Yakin?':'Hapus'}</button>`:''}</div>`).join('');
 }
 let setLogoTmp=null,cpHsv=null;
 function handleStoreLogo(inp){
@@ -2187,7 +2193,7 @@ function vRep(){
 }
 function demo(){const keepU=S&&S.u&&S.u.some(u=>u.h)?S.u:null;
  const N=[['Cappuccino',28000,'Kopi','☕','8991001001'],['Latte',30000,'Kopi','🥛','8991001002'],['Americano',22000,'Kopi','☕','8991001003'],['Espresso',18000,'Kopi','☕','8991001004'],['Bagel',22000,'Makanan','🥯','8991002001'],['Sandwich',32000,'Makanan','🥪','8991002002'],['Caesar Salad',38000,'Makanan','🥗','8991002003'],['Muffin',18000,'Makanan','🧁','8991002004'],['Jus Jeruk',20000,'Minuman','🍊','8991003001'],['Smoothie',28000,'Minuman','🥤','8991003002'],['Kue Cokelat',30000,'Dessert','🍰','8991004001'],['Cookie',12000,'Dessert','🍪','8991004002']];
- S={p:N.map((n,i)=>({id:1000+i,name:n[0],price:n[1],cat:n[2],emoji:n[3],barcode:n[4],img:'',stock:60})),s:[],m:[],c:[{id:1,name:'Budi Santoso',phone:'0812xxxx',pts:42,spent:620000,visits:9,ts:Date.now()},{id:2,name:'Sari Dewi',phone:'0857xxxx',pts:130,spent:2300000,visits:21,ts:Date.now()-5*864e5}],d:[{id:1,name:'Promo Member',pct:10},{id:2,name:'Diskon Akhir Pekan',pct:5}],cl:[],u:[{id:1,name:'John',role:'Admin'},{id:2,name:'Rina',role:'Kasir'}],cfg:{store:'PosyMart',tax:8},n:0};
+ S={p:N.map((n,i)=>({id:1000+i,name:n[0],price:n[1],cat:n[2],emoji:n[3],barcode:n[4],img:'',stock:60})),s:[],m:[],c:[{id:1,name:'Budi Santoso',phone:'0812xxxx',pts:42,spent:620000,visits:9,ts:Date.now()},{id:2,name:'Sari Dewi',phone:'0857xxxx',pts:130,spent:2300000,visits:21,ts:Date.now()-5*864e5}],d:[{id:1,name:'Promo Member',pct:10},{id:2,name:'Diskon Akhir Pekan',pct:5}],cl:[],sp:[],spBuy:[],spBackup:null,u:[{id:1,name:'John',role:'Admin'},{id:2,name:'Rina',role:'Kasir'}],cfg:{store:'PosyMart',tax:8},n:0};
  const py=['Tunai','QRIS','GoPay','Transfer Bank','Tunai','Kartu Debit'];
  S.p.forEach(p=>S.m.push({ts:Date.now()-61*864e5,name:p.name,type:'in',qty:p.stock,note:'Stok awal'}));
  for(let d=59;d>=0;d--){const k=5+Math.floor(Math.random()*7)+(d<14?4:0);for(let j=0;j<k;j++){
