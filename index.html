@@ -1052,9 +1052,9 @@ function startEditP(id){
 }
 
 function vProd(){
- const e=editId?P(editId):null,L=S.m.filter(m=>flt=='all'||m.type==flt).slice(-60).reverse();
+ const e=editId?P(editId):null;
  const prevHtml=tempImg?`<img src="${tempImg}" alt="Preview">`:esc(e?e.emoji:'📦');
- const tabs=`<div class="tabs">${[['list','Daftar Produk'],['stock','Stok Masuk/Keluar'],['hist','Riwayat Barang']].map(([k,l])=>`<button class="tab ${pt==k?'on':''}" onclick="pt='${k}';render()">${l}</button>`).join('')}</div>`;
+ const tabs=`<div class="tabs"><button type="button" class="tab on" onclick="pt='list';render()">Upload Produk</button></div>`;
  const singleStockVal=e?e.stock:'';
  const singlePriceVal=e?e.price:'';
 
@@ -1081,10 +1081,10 @@ function vProd(){
   </div>`}
  </div>`;
 
- if(pt=='list')return tabs+`<div class="cd"><b>${e?'Ubah produk':'Tambah produk'}</b><div style="margin-top:10px">
+ return tabs+`<div class="cd"><b>${e?'Ubah produk':'Tambah produk'}</b><div style="margin-top:10px">
  <b style="font-size:13px">Informasi produk</b>
  <div style="margin-top:10px">
-  <div class="upbox"><div class="upprev">${prevHtml}</div><div style="flex:1"><label class="m" style="display:block;margin-bottom:4px"><b style="color:var(--tx)">Upload Logo / Foto Produk</b></label><div class="m" style="margin-bottom:6px">Pilih gambar dari galeri/komputer (gunakan rasio 1:1 agar foto foto produk rapi)</div><input type="file" accept="image/*" style="margin:0;padding:6px;font-size:12px" onchange="handleImg(this)">${tempImg?`<button type="button" class="b s" style="margin-top:6px" onclick="tempImg='';render()">Hapus Foto</button>`:''}</div></div>
+  <div class="upbox"><div class="upprev">${prevHtml}</div><div style="flex:1"><label class="m" style="display:block;margin-bottom:4px"><b style="color:var(--tx)">Upload Logo / Foto Produk</b></label><div class="m" style="margin-bottom:6px">Pilih gambar dari galeri/komputer (gunakan rasio 1:1 agar foto produk rapi)</div><input type="file" accept="image/*" style="margin:0;padding:6px;font-size:12px" onchange="handleImg(this)">${tempImg?`<button type="button" class="b s" style="margin-top:6px" onclick="tempImg='';render()">Hapus Foto</button>`:''}</div></div>
   <label class="m" style="display:block;margin-bottom:4px">Nama produk</label>
   <input id="pn" placeholder="Masukkan nama produk" value="${esc(tempName||(e?e.name:''))}" oninput="tempName=this.value">
   <label class="m" style="display:block;margin-bottom:4px">Harga (Rp)</label>
@@ -1099,32 +1099,10 @@ function vProd(){
  </div>
  ${salesSectionHtml}
  <div style="margin-top:14px"><button class="b" onclick="saveP()">${e?'Simpan':'Tambah'}</button> ${e?`<button class="b g" onclick="resetProdFormState();render()">Batal</button>`:''}</div>
- </div></div>`+
- S.p.map(x=>{
-  const vTxt=x.variants&&x.variants.length?' · '+x.variants.map(v=>`${v.label} ${rp(v.price)} (stok ${v.stock??0})`).join(', '):'';
-  const oTxt=x.options&&x.options.length?' · ['+x.options.join('/')+']':'';
-  return `<div class="cd r"><div class="r" style="gap:10px;justify-content:flex-start"><div class="th">${pThumb(x)}</div><div><b>${esc(x.name)}</b><div class="m">${esc(x.cat)} · ${rp(x.price)} · stok ${x.stock}${esc(vTxt)}${esc(oTxt)}${x.barcode?' · ▮ '+esc(x.barcode):''}</div></div></div><div><button class="b s" onclick="startEditP(${x.id})">Ubah</button> <button class="b s" onclick="ask('p${x.id}',()=>{S.p=S.p.filter(y=>y.id!=${x.id});delete cart[${x.id}];save();render()})">${armed=='p'+x.id?'Yakin?':'Hapus'}</button></div></div>`;
- }).join('');
- const qlHist=(histQ||'').trim().toLowerCase();
- const histList=[...(S.m||[])].reverse().filter(m=>{
-  const matchType=(flt=='all'||m.type==flt);
-  const matchQ=!qlHist||(
-   String(m.name||'').toLowerCase().includes(qlHist)||
-   String(m.note||'').toLowerCase().includes(qlHist)
-  );
-  return matchType&&matchQ;
- });
- return tabs+
-  `<div class="cd" style="padding-bottom:8px">
-   <div class="r" style="gap:6px;margin-bottom:8px">
-    <input id="hist_search" style="margin:0;flex:1" placeholder="Cari nama produk (mis. coklat)..." value="${esc(histQ)}" oninput="histQ=this.value;filterHistList()">
-    ${histQ?`<button type="button" class="b s" style="padding:8px 10px" onclick="histQ='';render()">Reset</button>`:''}
-   </div>
-   <div>${[['all','Semua'],['in','Masuk'],['out','Keluar']].map(([k,l])=>`<span class="chip ${flt==k?'on':''}" onclick="flt='${k}';render()">${l}</span>`).join('')}</div>
-  </div>
-  <div class="cd" id="hist_list_box">${renderHistRows(histList)}</div>`;
+ </div></div>`;
 }
-  function renderHistRows(rows){
+
+function renderHistRows(rows){
  if(!rows||!rows.length)return '<div class="m">Belum ada riwayat yang cocok.</div>';
  return rows.map(m=>`<div class="r it"><div><b>${esc(m.name)}</b><div class="m">${esc(fd(m.ts))} · ${esc(m.note||'-')}</div></div><div style="text-align:right"><b class="${m.type=='in'?'ok':'no'}">${m.type=='in'?'+':'−'}${esc(m.qty)}</b><div class="m">${m.type=='in'?'Barang masuk':'Barang keluar'}</div></div></div>`).join('');
 }
