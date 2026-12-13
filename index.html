@@ -1318,27 +1318,154 @@ function supStats(supId){
  return {buys,totalBuy,debt};
 }
 
+let spbDraftItems=[
+ {prodId:'',name:'',cartons:1,perPack:12,unitCost:0}
+];
+
+function resetSpbDraft(){
+ spbDraftItems=[{prodId:'',name:'',cartons:1,perPack:12,unitCost:0}];
+}
+
+function spbLineQty(row){
+ const c=Math.max(0,parseInt(row.cartons,10)||0);
+ const p=Math.max(1,parseInt(row.perPack,10)||1);
+ return c*p;
+}
+
+function spbLineSubtotal(row){
+ return spbLineQty(row)*(Math.max(0,parseInt(row.unitCost,10)||0));
+}
+
+function syncSpbDraftFromDom(){
+ const rows=[...document.querySelectorAll('[data-spbrow]')];
+ if(!rows.length)return;
+ spbDraftItems=rows.map(el=>{
+  const pid=el.querySelector('.spb-pid')?.value||'';
+  const pObj=pid?P(pid):null;
+  const rawName=(el.querySelector('.spb-item')?.value||'').trim();
+  return {
+   prodId:pid,
+   name:rawName||(pObj?pObj.name:''),
+   cartons:Math.max(0,parseInt(el.querySelector('.spb-carton')?.value,10)||0),
+   perPack:Math.max(1,parseInt(el.querySelector('.spb-pack')?.value,10)||1),
+   unitCost:Math.max(0,parseInt(el.querySelector('.spb-cost')?.value,10)||0)
+  };
+ });
+}
+
+function refreshSpbSummary(){
+ syncSpbDraftFromDom();
+ const totalQty=spbDraftItems.reduce((a,r)=>a+spbLineQty(r),0);
+ const totalAmt=spbDraftItems.reduce((a,r)=>a+spbLineSubtotal(r),0);
+ document.querySelectorAll('[data-spbrow]').forEach((el,idx)=>{
+  const r=spbDraftItems[idx];
+  if(!r)return;
+  const subEl=el.querySelector('.spb-row-sub');
+  if(subEl){
+   subEl.textContent=`${spbLineQty(r)} pcs · ${rp(spbLineSubtotal(r))}`;
+  }
+ });
+ if($('#spb_sum_qty'))$('#spb_sum_qty').textContent=totalQty+' pcs';
+ if($('#spb_sum_tot'))$('#spb_sum_tot').textContent=rp(totalAmt);
+ const totInp=$('#spb_tot');
+ if(totInp && document.activeElement!==totInp){
+  totInp.value=totalAmt||'';
+ }
+}
+
+function addSpbRow(){
+ syncSpbDraftFromDom();
+ spbDraftItems.push({prodId:'',name:'',cartons:1,perPack:12,unitCost:0});
+ render();
+}
+
+function removeSpbRow(idx){
+ syncSpbDraftFromDom();
+ spbDraftItems.splice(idx,1);
+ if(!spbDraftItems.length)resetSpbDraft();
+ render();
+}
+
+function onSpbProdPick(idx,pid){
+ syncSpbDraftFromDom();
+ const p=pid?P(pid):null;
+ if(p && spbDraftItems[idx]){
+  spbDraftItems[idx].prodId=String(p.id);
+  spbDraftItems[idx].name=p.name;
+ }
+ render();
+}
+
 function addSupplierPurchase(){
  if(!Array.isArray(S.spBuy))S.spBuy=[];
+ syncSpbDraftFromDom();
  const supId=$('#spb_sup')?.value||'';
- const item=($('#spb_item')?.value||'').trim();
- const total=Math.max(0,parseInt($('#spb_tot')?.value,10)||0);
- const paid=Math.max(0,parseInt($('#spb_paid')?.value,10)||0);
- const note=($('#spb_note')?.value||'').trim();
  const sp=(S.sp||[]).find(x=>String(x.id)===String(supId));
  if(!sp){alert('Pilih supplier terlebih dahulu');return}
- if(!item||!(total>0)){alert('Isi barang yang dibeli dan total pembelian');return}
+
+ const validRows=spbDraftItems.filter(r=>r.name && spbLineQty(r)>0);
+ if(!validRows.length){
+  alert('Isi minimal 1 barang beserta jumlah karton / isi per kartonnya');
+  return;
+ }
+
+ const detailList=validRows.map(r=>{
+  const qtyPcs=spbLineQty(r);
+  const sub=spbLineSubtotal(r);
+  return {
+   prodId:r.prodId?Number(r.prodId):null,
+   name:r.name,
+   cartons:r.cartons,
+   perPack:r.perPack,
+   qtyPcs,
+   unitCost:r.unitCost,
+   subtotal:sub
+  };
+ });
+
+ const calcTotal=detailList.reduce((a,x)=>a+x.subtotal,0);
+ const manualTot=parseInt($('#spb_tot')?.value,10);
+ const total=Math.max(0,(manualTot>0 && calcTotal===0)?manualTot:(manualTot>0?manualTot:calcTotal));
+ if(!(total>0)){alert('Isi harga per pcs atau total pembelian terlebih dahulu');return}
+
+ const paid=Math.max(0,parseInt($('#spb_paid')?.value,10)||0);
+ const note=($('#spb_note')?.value||'').trim();
+ const addStock=!!$('#spb_add_stock')?.checked;
+ const itemSummary=detailList.map(x=>`${x.name} (${x.cartons} ktn × ${x.perPack} pcs = ${x.qtyPcs} pcs)`).join(', ');
+
+ if(addStock){
+  if(!Array.isArray(S.m))S.m=[];
+  detailList.forEach(x=>{
+   const prod=x.prodId?P(x.prodId):(S.p||[]).find(p=>String(p.name||'').trim().toLowerCase()===x.name.toLowerCase());
+   if(prod){
+    prod.stock=(parseInt(prod.stock,10)||0)+x.qtyPcs;
+    if(Array.isArray(prod.variants)&&prod.variants.length){
+     prod.variants[0].stock=(parseInt(prod.variants[0].stock,10)||0)+x.qtyPcs;
+    }
+   }
+   S.m.push({
+    ts:Date.now(),
+    name:x.name,
+    type:'in',
+    qty:x.qtyPcs,
+    note:`Belanja supplier ${sp.name} (${x.cartons}x${x.perPack})`
+   });
+  });
+ }
 
  S.spBuy.push({
   id:Date.now(),
   supId:sp.id,
   supName:sp.name,
-  item,
+  item:itemSummary,
+  details:detailList,
   total,
   paid:Math.min(paid,total),
   note,
   ts:Date.now()
  });
+
+ resetSpbDraft();
  createInternalBackup(true);
  render();
 }
@@ -1350,11 +1477,6 @@ function paySupplierDebt(buyId){
  b.lastPayTs=Date.now();
  createInternalBackup(true);
  render();
-}
-
-function csvCell(v){
- const s=String(v===undefined||v===null?'':v).replace(/"/g,'""');
- return `"${s}"`;
 }
 
 function exportSupplierCsv(){
@@ -1488,19 +1610,49 @@ function vSuppliers(){
     <div class="cd"><div class="ic">🧾</div><div><div class="m">Total Pembelian</div><div class="v">${rp(allTotal)}</div><div class="m">${S.spBuy.length} transaksi</div></div></div>
     <div class="cd"><div class="ic">💳</div><div><div class="m">Sisa Hutang Supplier</div><div class="v ${allDebt>0?'no':'ok'}">${rp(allDebt)}</div><div class="m">${allDebt>0?'Perlu dibayar':'Lunas semua'}</div></div></div>
    </div>`+
-   `<div class="cd"><b>Catat Pembelian ke Supplier</b><div style="margin-top:10px">
-    <label class="m" style="display:block;margin-bottom:4px">Pilih Supplier *</label>
-    <select id="spb_sup">${activeSups.map(x=>`<option value="${x.id}">${esc(x.name)}${x.goods?' ('+esc(x.goods)+')':''}</option>`).join('')||'<option value="">Belum ada supplier aktif</option>'}</select>
-    <label class="m" style="display:block;margin-bottom:4px">Barang / Bahan yang Dibeli *</label>
-    <input id="spb_item" placeholder="Mis. 5 kg Robusta Temanggung + 200 cup">
-    <label class="m" style="display:block;margin-bottom:4px">Total Pembelian (Rp) *</label>
-    <input id="spb_tot" type="number" min="0" inputmode="numeric" placeholder="Mis. 750000">
-    <label class="m" style="display:block;margin-bottom:4px">Sudah Dibayar / DP (Rp)</label>
-    <input id="spb_paid" type="number" min="0" inputmode="numeric" placeholder="0 jika hutang penuh">
-    <label class="m" style="display:block;margin-bottom:4px">Catatan / Jatuh Tempo</label>
-    <input id="spb_note" placeholder="Mis. Tempo 7 hari / transfer BCA">
-    <button class="b" onclick="addSupplierPurchase()">Simpan Pembelian</button>
-   </div></div>`+
+   `<div class="cd">
+    <div class="r"><b>Catat Pembelian ke Supplier (Multi-Barang)</b><button type="button" class="b s" onclick="addSpbRow()">+ Tambah Barang</button></div>
+    <div style="margin-top:10px">
+     <label class="m" style="display:block;margin-bottom:4px">Pilih Supplier *</label>
+     <select id="spb_sup">${activeSups.map(x=>`<option value="${x.id}">${esc(x.name)}${x.goods?' ('+esc(x.goods)+')':''}</option>`).join('')||'<option value="">Belum ada supplier aktif</option>'}</select>
+
+     <div style="margin-top:8px">
+      ${spbDraftItems.map((row,i)=>`<div data-spbrow="${i}" style="margin-bottom:10px;padding:10px;border:1px solid var(--br);border-radius:10px;background:var(--bg)">
+       <div class="r" style="margin-bottom:6px"><b>Barang #${i+1}</b>${spbDraftItems.length>1?`<button type="button" class="b s" style="padding:3px 8px;font-size:11px" onclick="removeSpbRow(${i})">Hapus</button>`:''}</div>
+       <label class="m" style="display:block;margin-bottom:4px">Ambil dari produk toko (opsional)</label>
+       <select class="spb-pid" style="margin-bottom:6px" onchange="onSpbProdPick(${i},this.value)">
+        <option value="">-- Ketik nama barang manual --</option>
+        ${(S.p||[]).map(p=>`<option value="${p.id}" ${String(row.prodId)===String(p.id)?'selected':''}>${esc(p.name)} (stok ${p.stock??0})</option>`).join('')}
+       </select>
+       <label class="m" style="display:block;margin-bottom:4px">Nama Barang *</label>
+       <input class="spb-item" placeholder="Mis. Susu Putih / Susu Coklat" value="${esc(row.name||'')}" oninput="refreshSpbSummary()">
+       <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px">
+        <div><label class="m" style="display:block;margin-bottom:4px">Jml Karton</label><input class="spb-carton" type="number" min="0" inputmode="numeric" style="margin:0" value="${row.cartons??1}" oninput="refreshSpbSummary()"></div>
+        <div><label class="m" style="display:block;margin-bottom:4px">Isi / Karton</label><input class="spb-pack" type="number" min="1" inputmode="numeric" style="margin:0" value="${row.perPack??12}" oninput="refreshSpbSummary()"></div>
+        <div><label class="m" style="display:block;margin-bottom:4px">Harga / Pcs</label><input class="spb-cost" type="number" min="0" inputmode="numeric" style="margin:0" placeholder="0" value="${row.unitCost||''}" oninput="refreshSpbSummary()"></div>
+       </div>
+       <div class="r m" style="margin-top:8px;padding-top:6px;border-top:1px dashed var(--br)"><span>Subtotal baris ini</span><b class="spb-row-sub">${spbLineQty(row)} pcs · ${rp(spbLineSubtotal(row))}</b></div>
+      </div>`).join('')}
+     </div>
+
+     <div style="padding:10px;border-radius:10px;background:var(--pl);margin-bottom:10px">
+      <div class="r m"><span>Total kuantitas barang</span><b id="spb_sum_qty">${spbDraftItems.reduce((a,r)=>a+spbLineQty(r),0)} pcs</b></div>
+      <div class="r" style="margin-top:4px"><b>Total estimasi pembelian</b><b id="spb_sum_tot">${rp(spbDraftItems.reduce((a,r)=>a+spbLineSubtotal(r),0))}</b></div>
+     </div>
+
+     <label class="m" style="display:block;margin-bottom:4px">Total Pembelian Final (Rp) *</label>
+     <input id="spb_tot" type="number" min="0" inputmode="numeric" placeholder="Otomatis dari hitungan barang atau isi manual" value="${spbDraftItems.reduce((a,r)=>a+spbLineSubtotal(r),0)||''}">
+     <label class="m" style="display:block;margin-bottom:4px">Sudah Dibayar / DP (Rp)</label>
+     <input id="spb_paid" type="number" min="0" inputmode="numeric" placeholder="0 jika hutang penuh">
+     <label class="m" style="display:block;margin-bottom:4px">Catatan / Jatuh Tempo</label>
+     <input id="spb_note" placeholder="Mis. Tempo 7 hari / transfer BCA">
+     <label class="r m" style="justify-content:flex-start;gap:8px;margin-bottom:10px;cursor:pointer">
+      <input id="spb_add_stock" type="checkbox" checked style="width:auto;margin:0">
+      <span>Otomatis tambah stok produk & catat riwayat masuk (pcs)</span>
+     </label>
+     <button class="b" onclick="addSupplierPurchase()">Simpan Pembelian</button>
+    </div>
+   </div>`+
    `<div class="cd"><b>Ringkasan per Supplier</b><div style="margin-top:8px">`+
    (S.sp.map(sp=>{
     const st=supStats(sp.id);
