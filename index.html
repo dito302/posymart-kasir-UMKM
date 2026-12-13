@@ -187,6 +187,7 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',
 let S=null;try{S=JSON.parse(localStorage.getItem('posy2'))}catch(e){}
 if(S&&!S.cl)S.cl=[];
 if(S&&!S.c)S.c=[];
+if(S&&!S.sp)S.sp=[];
 const save=()=>{try{localStorage.setItem('posy2',JSON.stringify(S))}catch(e){alert('Penyimpanan penuh! Gunakan ukuran gambar lebih kecil.')}};
 const SHEET_URL = 'https://script.google.com/macros/s/AKfycbxrPfjDvL1azIdWOZriceUmIFaEcDaxWbB9dJ11eZKtNOoxF6ZC_Ab2bbnSp83A4QIu/exec';
 const sheetQueueKey = 'posy2_sheet_q';
@@ -226,7 +227,7 @@ const P=id=>S.p.find(x=>x.id==id),C=id=>S.c.find(x=>x.id==id);
 const pThumb=p=>p&&p.img?`<img src="${p.img}" alt="${esc(p.name)}">`:esc(p?p.emoji:'📦');
 const dk=t=>{const d=new Date(t),z=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate())};
 const fd=t=>new Date(t).toLocaleString('id-ID',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
-const NAV=[['dash','▦','Dasbor'],['sales','🏷','Penjualan'],['closing','🔒','Closing Kasir'],['products','📦','Produk'],['warehouse','🏭','Gudang'],['customers','👥','Pelanggan'],['orders','🧾','Pesanan'],['reports','📈','Laporan'],['returns','↩️','Retur'],['discounts','🏷️','Diskon'],['users','👤','Pengguna'],['settings','⚙️','Pengaturan']];
+const NAV=[['dash','▦','Dasbor'],['sales','🏷','Penjualan'],['closing','🔒','Closing Kasir'],['products','📦','Produk'],['warehouse','🏭','Gudang'],['suppliers','🚚','Supplier'],['customers','👥','Pelanggan'],['orders','🧾','Pesanan'],['reports','📈','Laporan'],['returns','↩️','Retur'],['discounts','🏷️','Diskon'],['users','👤','Pengguna'],['settings','⚙️','Pengaturan']];
 const PAYS={'Tunai':['Tunai'],'Digital':['QRIS','GoPay','OVO','DANA','ShopeePay','LinkAja'],'Bank':['Transfer Bank','Kartu Debit','Kartu Kredit','Virtual Account'],'Lainnya':['Utang / Bon','Voucher']};
 let pg='dash',cart={},q='',cat='Semua',cust='',custQ='',custOpen=false,dsc='',note='',showN=false,redeem=false,pay='Tunai',cash='',per='hari',cFrom='',cTo='',pickedKey='',salesDetailKey='',pt='list',flt='all',editId=null,armed='',tempImg='',tempVars='',tempOpts='',varEnabled=false,varRows=[],whTab='list';
 let clModal='',clActual='',clNote='',csMsgs=[{from:'bot',text:'Halo! Saya Asisten CS PosyMart. Ada yang bisa saya bantu seputar cara transaksi, scan barcode, closing kasir anti-fraud, upload foto produk, retur, atau pengaturan toko?'}];
@@ -267,7 +268,7 @@ function render(){
  $('#sb').style.display='';const u=ME;
  $('#sb').innerHTML=`<div class="logo">🛍 ${esc(S.cfg.store)}</div>`+NAV.filter(n=>can(n[0])).map(n=>`<a class="${pg==n[0]?'on':''}" onclick="go('${n[0]}')"><i>${n[1]}</i>${n[2]}</a>`).join('')+
  `<div class="help" onclick="openCS()"><b>🎧 Butuh bantuan?</b><br>Tanya Customer Service</div><div class="me"><div class="av">${esc(u.name[0])}</div><div><b>${esc(u.name)}</b><div style="font-size:11px;opacity:.85">${esc(u.role)}</div></div></div><a onclick="logout()" style="margin-top:8px"><i>🚪</i>Keluar</a>`;
- const V={dash:vDash,sales:vSales,salesDetail:vSalesDetail,closing:vClose,products:vProd,warehouse:vWarehouse,customers:vCust,orders:vOrd,reports:vRep,returns:vRet,discounts:vDisc,users:vUser,settings:vSet};
+ const V={dash:vDash,sales:vSales,salesDetail:vSalesDetail,closing:vClose,products:vProd,warehouse:vWarehouse,suppliers:vSuppliers,customers:vCust,orders:vOrd,reports:vRep,returns:vRet,discounts:vDisc,users:vUser,settings:vSet};
  const keep=document.activeElement&&document.activeElement.id=='sq';
  $('#mn').innerHTML=head()+V[pg]();
  if(keep){const e=$('#sq');e.focus();e.setSelectionRange(q.length,q.length)}
@@ -1229,6 +1230,37 @@ function saveM(){
  const p=P($('#sp').value),t=$('#st').value,n=+$('#sn2').value;if(!p||!(n>0)){alert('Pilih produk dan isi jumlah');return}
  if(t=='out'&&n>p.stock){alert('Stok tidak cukup');return}
  p.stock+=t=='in'?n:-n;S.m.push({ts:Date.now(),name:p.name,type:t,qty:n,note:$('#so').value||(t=='in'?'Barang masuk':'Barang keluar')});save();pt='hist';render();
+}
+  // === FITUR SUPPLIER ===
+function saveSupplier(){
+ if(!Array.isArray(S.sp))S.sp=[];
+ const name=($('#sup_name')?.value||'').trim();
+ const phone=($('#sup_phone')?.value||'').trim();
+ const goods=($('#sup_goods')?.value||'').trim();
+ const addr=($('#sup_addr')?.value||'').trim();
+ if(!name){alert('Isi nama supplier terlebih dahulu');return}
+ S.sp.push({id:Date.now(),name,phone,goods,addr,ts:Date.now()});
+ save();
+ render();
+}
+
+function vSuppliers(){
+ if(!Array.isArray(S.sp))S.sp=[];
+ const list=[...S.sp].reverse();
+ return `<div class="cd"><b>Tambah supplier baru</b><div style="margin-top:10px">
+  <label class="m" style="display:block;margin-bottom:4px">Nama supplier / pemasok *</label>
+  <input id="sup_name" placeholder="Mis. CV Sumber Makmur Kopi">
+  <label class="m" style="display:block;margin-bottom:4px">No. HP / WhatsApp</label>
+  <input id="sup_phone" type="tel" placeholder="Mis. 0812-3456-7890">
+  <label class="m" style="display:block;margin-bottom:4px">Barang / kategori yang disuplai</label>
+  <input id="sup_goods" placeholder="Mis. Biji kopi, susu UHT, kemasan cup">
+  <label class="m" style="display:block;margin-bottom:4px">Alamat / catatan</label>
+  <input id="sup_addr" placeholder="Mis. Jl. Merdeka No. 12">
+  <button class="b" onclick="saveSupplier()">Simpan Supplier</button>
+ </div></div>`+
+ `<div class="cd"><b>Daftar Supplier (${list.length})</b><div style="margin-top:8px">`+
+ (list.map(sp=>`<div class="r it"><div><b>${esc(sp.name)}</b> <span class="tg">Supplier</span><div class="m">${esc(sp.phone||'Tanpa kontak')}${sp.goods?' · '+esc(sp.goods):''}</div>${sp.addr?`<div class="m">Alamat: ${esc(sp.addr)}</div>`:''}</div><button class="b s" onclick="ask('sp${sp.id}',()=>{S.sp=S.sp.filter(y=>y.id!=${sp.id});save();render()})">${armed=='sp'+sp.id?'Yakin?':'Hapus'}</button></div>`).join('')||'<div class="m">Belum ada data supplier.</div>')+
+ `</div></div>`;
 }
 
 // === FITUR CUSTOMER SERVICE INTERAKTIF ===
