@@ -1708,48 +1708,75 @@ function importPurchaseCsv(inp){
 function vSuppliers(){
  if(!Array.isArray(S.sp))S.sp=[];
  if(!Array.isArray(S.spBuy))S.spBuy=[];
- const tabs=`<div class="tabs">${[['list','Data Supplier'],['buy','Catatan Pembelian Supplier'],['io','Backup & CSV']].map(([k,l])=>`<button class="tab ${supTab==k?'on':''}" onclick="supTab='${k}';csvMenuOpen=false;render()">${l}</button>`).join('')}</div>`;
+ const tabs=`<div class="tabs">${[['list','Data Supplier'],['buy','Catatan Pembelian Supplier'],['io','Data Pembelian dari Supplier']].map(([k,l])=>`<button class="tab ${supTab==k?'on':''}" onclick="supTab='${k}';csvMenuOpen=false;render()">${l}</button>`).join('')}</div>`;
+
+const bk=S.spBackup;
+ const csvDropdown=`<div style="position:relative;display:flex;justify-content:flex-end;margin-bottom:10px">
+  <button type="button" class="b s" onclick="csvMenuOpen=!csvMenuOpen;render()">📄 CSV & Backup ▾</button>
+  ${csvMenuOpen?`<div style="position:absolute;top:100%;right:0;margin-top:4px;background:var(--cd);border:1px solid var(--br);border-radius:12px;box-shadow:var(--sh);padding:10px;z-index:25;width:270px;max-width:88vw">
+   <div style="font-size:12px;font-weight:700;margin-bottom:6px">CSV Pembelian & Supplier</div>
+   <button type="button" class="b s" style="width:100%;text-align:left;margin-bottom:4px" onclick="csvMenuOpen=false;render();exportPurchaseCsv()">⬇️ Ekspor CSV Pembelian</button>
+   <label class="b s" style="display:block;width:100%;text-align:left;cursor:pointer;margin-bottom:4px">⬆️ Impor CSV Pembelian<input type="file" accept=".csv,text/csv" style="display:none" onchange="csvMenuOpen=false;importPurchaseCsv(this)"></label>
+   <button type="button" class="b s" style="width:100%;text-align:left;margin-bottom:4px" onclick="csvMenuOpen=false;render();exportSupplierCsv()">⬇️ Ekspor CSV Supplier</button>
+   <label class="b s" style="display:block;width:100%;text-align:left;cursor:pointer">⬆️ Impor CSV Supplier<input type="file" accept=".csv,text/csv" style="display:none" onchange="csvMenuOpen=false;importSupplierCsv(this)"></label>
+   <div style="border-top:1px solid var(--br);margin:8px 0"></div>
+   <div style="font-size:12px;font-weight:700;margin-bottom:4px">Backup Internal Supplier</div>
+   <div class="m" style="font-size:11px;margin-bottom:6px">${bk?`Terakhir: <b>${esc(fd(bk.savedAt))}</b> (${(bk.suppliers||[]).length} supplier · ${(bk.purchases||[]).length} beli)`:'Belum ada backup internal.'}</div>
+   <button type="button" class="b" style="width:100%;padding:7px 10px;font-size:12px;margin-bottom:4px" onclick="csvMenuOpen=false;createInternalBackup(false)">💾 Simpan Backup Sekarang</button>
+   <button type="button" class="b s" style="width:100%;padding:7px 10px;font-size:12px" onclick="csvMenuOpen=false;restoreInternalBackup()">♻️ Pulihkan Backup</button>
+  </div>`:''}
+ </div>`;
 
  if(supTab==='io'){
-  const bk=S.spBackup;
-  return tabs+
-   `<div class="cd"><b>Backup Internal (Di Dalam Fitur Supplier)</b>
-    <div class="m" style="margin-top:4px">Tersimpan terpisah di dalam fitur ini tanpa mengirim ke Google Sheets.</div>
-    <div class="m" style="margin-top:8px">${bk?`Backup terakhir: <b>${esc(fd(bk.savedAt))}</b> (${(bk.suppliers||[]).length} supplier · ${(bk.purchases||[]).length} riwayat beli)`:'Belum ada backup internal tersimpan.'}</div>
-    <div class="r" style="margin-top:10px;gap:8px;flex-wrap:wrap">
-     <button type="button" class="b" onclick="createInternalBackup(false)">Simpan Backup Sekarang</button>
-     <button type="button" class="b s" onclick="restoreInternalBackup()">Pulihkan Backup</button>
-    </div>
-   </div>`+
-   `<div class="cd"><b>Ekspor & Impor CSV (Excel / Google Sheets)</b>
-    <div class="m" style="margin-top:4px">Urutan kolom CSV: <code>nama,wa,kategori,alamat,rekening,status</code></div>
-    <div style="margin-top:10px">
-     <button type="button" class="b" style="width:100%;margin-bottom:12px" onclick="exportSupplierCsv()">⬇️ Ekspor CSV Supplier</button>
-     <label class="m" style="display:block;margin-bottom:4px"><b>⬆️ Impor CSV dari Spreadsheet</b></label>
-     <input type="file" accept=".csv,text/csv" style="margin:0;padding:6px;font-size:12px" onchange="importSupplierCsv(this)">
-    </div>
-   </div>`;
- }
-
- if(supTab==='buy'){
-  const allTotal=(S.spBuy||[]).reduce((a,b)=>a+(+b.total||0),0);
-  const allDebt=(S.spBuy||[]).reduce((a,b)=>a+Math.max(0,(+b.total||0)-(+b.paid||0)),0);
-  const activeSups=S.sp.filter(x=>x.active!==false);
   const allBuys=[...(S.spBuy||[])].reverse();
   const filteredBuys=spbHistFilter
    ?allBuys.filter(b=>String(b.supId)===String(spbHistFilter))
    :allBuys;
   const filteredSupObj=spbHistFilter?S.sp.find(x=>String(x.id)===String(spbHistFilter)):null;
 
-  const csvDropdown=`<div style="position:relative;display:flex;justify-content:flex-end;margin-bottom:10px">
-   <button type="button" class="b s" onclick="csvMenuOpen=!csvMenuOpen;render()">📄 CSV ▾</button>
-   ${csvMenuOpen?`<div style="position:absolute;top:100%;right:0;margin-top:4px;background:var(--cd);border:1px solid var(--br);border-radius:10px;box-shadow:var(--sh);padding:6px;z-index:25;min-width:210px">
-    <button type="button" class="b s" style="width:100%;text-align:left;border:0;margin-bottom:4px" onclick="csvMenuOpen=false;render();exportPurchaseCsv()">⬇️ Ekspor CSV Pembelian</button>
-    <label class="b s" style="display:block;width:100%;text-align:left;border:0;cursor:pointer">⬆️ Impor CSV Pembelian<input type="file" accept=".csv,text/csv" style="display:none" onchange="csvMenuOpen=false;importPurchaseCsv(this)"></label>
-   </div>`:''}
-  </div>`;
+  return tabs+
+   csvDropdown+
+   `<div class="cd"><b>Ringkasan per Supplier</b><div class="m" style="margin-top:2px">Klik nama supplier untuk menyaring riwayat pembelian di bawah</div><div style="margin-top:8px">`+
+   (S.sp.map(sp=>{
+    const st=supStats(sp.id);
+    return `<div class="it" style="padding:10px 0">
+     <div class="r" style="margin-bottom:6px">
+      <a href="javascript:void(0)" onclick="jumpToSupplierHistory('${sp.id}')" style="font-weight:700;font-size:15px;color:var(--pd);text-decoration:underline">${esc(sp.name)} ›</a>
+      ${sp.active===false?'<span class="m">(Nonaktif)</span>':'<span class="tg">Lihat Riwayat</span>'}
+     </div>
+     <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:12px">
+      <div class="m">Total pembelian: <b style="color:var(--tx)">${rp(st.totalBuy)}</b></div>
+      <div class="m">Sudah dibayar: <b class="ok">${rp(st.totalPaid)}</b></div>
+      <div class="m">Belum dibayar: <b class="${st.debt>0?'no':'ok'}">${rp(st.debt)}</b></div>
+      <div class="m">Jatuh tempo: <b style="color:var(--tx)">${esc(st.dueText)}</b></div>
+     </div>
+    </div>`;
+   }).join('')||'<div class="m">Belum ada supplier.</div>')+
+   `</div></div>`+
+   `<div class="cd">
+    <b>Jatuh Tempo Pembayaran</b>
+    <div class="m" style="margin-top:4px;margin-bottom:8px">Atur tanggal jatuh tempo pembayaran supplier (opsional).</div>
+    <input id="spb_due" type="date" style="margin:0">
+   </div>`+
+   `<div class="cd" id="spb_hist_box">
+    <div class="r">
+     <b>Riwayat Pembelian Supplier${filteredSupObj?' — '+esc(filteredSupObj.name):''} (${filteredBuys.length})</b>
+     ${spbHistFilter?`<button type="button" class="b s" style="padding:4px 8px;font-size:11px" onclick="spbHistFilter='';render()">Tampilkan Semua</button>`:''}
+    </div>
+    <div style="margin-top:8px">`+
+    (filteredBuys.map(b=>{
+     const rem=Math.max(0,(+b.total||0)-(+b.paid||0));
+     return `<div class="r it"><div><b>${esc(b.supName)}</b> · ${esc(b.item)}<div class="m">${esc(fd(b.ts))} · Total ${rp(b.total)} · Terbayar ${rp(b.paid)}${b.dueDate?' · Jatuh tempo: '+esc(b.dueDate):''}${b.note?' · '+esc(b.note):''}</div></div><div style="text-align:right;display:flex;flex-direction:column;align-items:flex-end;gap:4px">${rem>0?`<b class="no">Hutang ${rp(rem)}</b><button class="b s" style="padding:4px 8px;font-size:12px" onclick="paySupplierDebt(${b.id})">Lunasi</button>`:'<b class="ok">Lunas</b>'}<button class="b s" style="padding:4px 8px;font-size:12px;color:var(--dn);border-color:var(--dn)" onclick="ask('spb${b.id}',()=>deleteSupplierPurchase(${b.id}))">${armed=='spb'+b.id?'Yakin?':'Hapus'}</button></div></div>`;
+    }).join('')||'<div class="m">Belum ada riwayat pembelian untuk supplier ini.</div>')+
+   `</div></div>`;
+ }
 
-  return tabs+csvDropdown+
+ if(supTab==='buy'){
+  const allTotal=(S.spBuy||[]).reduce((a,b)=>a+(+b.total||0),0);
+  const allDebt=(S.spBuy||[]).reduce((a,b)=>a+Math.max(0,(+b.total||0)-(+b.paid||0)),0);
+  const activeSups=S.sp.filter(x=>x.active!==false);
+
+  return tabs+
    `<div class="st" style="margin-bottom:12px">
     <div class="cd"><div class="ic">🧾</div><div><div class="m">Total Pembelian</div><div class="v">${rp(allTotal)}</div><div class="m">${S.spBuy.length} transaksi</div></div></div>
     <div class="cd"><div class="ic">💳</div><div><div class="m">Sisa Hutang Supplier</div><div class="v ${allDebt>0?'no':'ok'}">${rp(allDebt)}</div><div class="m">${allDebt>0?'Perlu dibayar':'Lunas semua'}</div></div></div>
@@ -1816,40 +1843,7 @@ function vSuppliers(){
      </label>
      <button class="b" onclick="addSupplierPurchase()">Simpan Pembelian</button>
     </div>
-   </div>`+
-   `<div class="cd"><b>Ringkasan per Supplier</b><div class="m" style="margin-top:2px">Klik nama supplier untuk langsung melihat riwayat pembeliannya di bawah</div><div style="margin-top:8px">`+
-   (S.sp.map(sp=>{
-    const st=supStats(sp.id);
-    return `<div class="it" style="padding:10px 0">
-     <div class="r" style="margin-bottom:6px">
-      <a href="javascript:void(0)" onclick="jumpToSupplierHistory('${sp.id}')" style="font-weight:700;font-size:15px;color:var(--pd);text-decoration:underline">${esc(sp.name)} ›</a>
-      ${sp.active===false?'<span class="m">(Nonaktif)</span>':'<span class="tg">Lihat Riwayat</span>'}
-     </div>
-     <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:12px">
-      <div class="m">Total pembelian: <b style="color:var(--tx)">${rp(st.totalBuy)}</b></div>
-      <div class="m">Sudah dibayar: <b class="ok">${rp(st.totalPaid)}</b></div>
-      <div class="m">Belum dibayar: <b class="${st.debt>0?'no':'ok'}">${rp(st.debt)}</b></div>
-      <div class="m">Jatuh tempo: <b style="color:var(--tx)">${esc(st.dueText)}</b></div>
-     </div>
-    </div>`;
-   }).join('')||'<div class="m">Belum ada supplier.</div>')+
-   `</div></div>`+
-   `<div class="cd">
-    <b>Jatuh Tempo Pembayaran</b>
-    <div class="m" style="margin-top:4px;margin-bottom:8px">Pilih tanggal jatuh tempo di kalender sebelum menyimpan pembelian di atas (opsional).</div>
-    <input id="spb_due" type="date" style="margin:0">
-   </div>`+
-   `<div class="cd" id="spb_hist_box">
-    <div class="r">
-     <b>Riwayat Pembelian Supplier${filteredSupObj?' — '+esc(filteredSupObj.name):''} (${filteredBuys.length})</b>
-     ${spbHistFilter?`<button type="button" class="b s" style="padding:4px 8px;font-size:11px" onclick="spbHistFilter='';render()">Tampilkan Semua</button>`:''}
-    </div>
-    <div style="margin-top:8px">`+
-    (filteredBuys.map(b=>{
-     const rem=Math.max(0,(+b.total||0)-(+b.paid||0));
-     return `<div class="r it"><div><b>${esc(b.supName)}</b> · ${esc(b.item)}<div class="m">${esc(fd(b.ts))} · Total ${rp(b.total)} · Terbayar ${rp(b.paid)}${b.dueDate?' · Jatuh tempo: '+esc(b.dueDate):''}${b.note?' · '+esc(b.note):''}</div></div><div style="text-align:right;display:flex;flex-direction:column;align-items:flex-end;gap:4px">${rem>0?`<b class="no">Hutang ${rp(rem)}</b><button class="b s" style="padding:4px 8px;font-size:12px" onclick="paySupplierDebt(${b.id})">Lunasi</button>`:'<b class="ok">Lunas</b>'}<button class="b s" style="padding:4px 8px;font-size:12px;color:var(--dn);border-color:var(--dn)" onclick="ask('spb${b.id}',()=>deleteSupplierPurchase(${b.id}))">${armed=='spb'+b.id?'Yakin?':'Hapus'}</button></div></div>`;
-    }).join('')||'<div class="m">Belum ada riwayat pembelian untuk supplier ini.</div>')+
-   `</div></div>`;
+   </div>`;
  }
 
  const list=[...S.sp].reverse();
