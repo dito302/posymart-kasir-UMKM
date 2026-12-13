@@ -1234,7 +1234,8 @@ function saveM(){
  p.stock+=t=='in'?n:-n;S.m.push({ts:Date.now(),name:p.name,type:t,qty:n,note:$('#so').value||(t=='in'?'Barang masuk':'Barang keluar')});save();pt='hist';render();
 }
   // === FITUR SUPPLIER ===
-let supEditId=null, supTab='list', spbHistFilter='';
+let supEditId=null, supTab='list', spbHistFilter='', csvMenuOpen=false;
+const csvCell=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
 
 function resetSupForm(){
  supEditId=null;
@@ -1517,6 +1518,12 @@ function paySupplierDebt(buyId){
  render();
 }
 
+function deleteSupplierPurchase(buyId){
+ S.spBuy=(S.spBuy||[]).filter(x=>x.id!=buyId);
+ createInternalBackup(true);
+ render();
+}
+
 function exportSupplierCsv(){
  if(!Array.isArray(S.sp))S.sp=[];
  const header=['nama','wa','kategori','alamat','rekening','status','total_pembelian','sudah_dibayar','belum_dibayar','jatuh_tempo'];
@@ -1612,11 +1619,96 @@ function importSupplierCsv(inp){
  };
  reader.readAsText(f);
 }
+  function exportPurchaseCsv(){
+ if(!Array.isArray(S.spBuy))S.spBuy=[];
+ const header=['tanggal','supplier','barang','total_pembelian','sudah_dibayar','sisa_hutang','jatuh_tempo','catatan'];
+ const rows=S.spBuy.map(b=>{
+  const rem=Math.max(0,(+b.total||0)-(+b.paid||0));
+  return [
+   csvCell(fd(b.ts)),
+   csvCell(b.supName||''),
+   csvCell(b.item||''),
+   csvCell(b.total||0),
+   csvCell(b.paid||0),
+   csvCell(rem),
+   csvCell(b.dueDate||''),
+   csvCell(b.note||'')
+  ].join(',');
+ });
+ const csv='\uFEFF'+[header.join(','),...rows].join('\r\n');
+ const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'});
+ const url=URL.createObjectURL(blob);
+ const a=document.createElement('a');
+ a.href=url;
+ a.download='catatan_pembelian_supplier_'+dk(Date.now())+'.csv';
+ document.body.appendChild(a);
+ a.click();
+ a.remove();
+ URL.revokeObjectURL(url);
+}
+
+function importPurchaseCsv(inp){
+ const f=inp.files&&inp.files[0];
+ if(!f)return;
+ const reader=new FileReader();
+ reader.onload=e=>{
+  const raw=String(e.target.result||'').replace(/^\uFEFF/,'');
+  const lines=raw.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+  if(!lines.length){alert('File CSV kosong');return}
+  if(!Array.isArray(S.sp))S.sp=[];
+  if(!Array.isArray(S.spBuy))S.spBuy=[];
+
+  let startIdx=0;
+  const firstCols=splitCsvLine(lines[0]).map(x=>x.toLowerCase());
+  if(firstCols[0]==='tanggal'||firstCols[1]==='supplier'||firstCols[0]==='supplier'){
+   startIdx=1;
+  }
+
+  let added=0;
+  for(let i=startIdx;i<lines.length;i++){
+   const cols=splitCsvLine(lines[i]);
+   const hasDateCol=cols.length>=4 && isNaN(Number(cols[2].replace(/[^0-9]/g,'')));
+   const supName=(hasDateCol?cols[1]:cols[0]||'').trim();
+   const item=(hasDateCol?cols[2]:cols[1]||'').trim();
+   const total=Math.max(0,parseInt((hasDateCol?cols[3]:cols[2]||'0').replace(/[^0-9]/g,''),10)||0);
+   const paid=Math.max(0,parseInt((hasDateCol?cols[4]:cols[3]||'0').replace(/[^0-9]/g,''),10)||0);
+   const dueDate=(hasDateCol?cols[6]:cols[4]||'').trim();
+   const note=(hasDateCol?cols[7]:cols[5]||'').trim();
+   if(!supName||!item||!(total>0))continue;
+
+   let supObj=S.sp.find(x=>String(x.name||'').trim().toLowerCase()===supName.toLowerCase());
+   if(!supObj){
+    supObj={id:Date.now()+i,name:supName,phone:'',goods:'',addr:'',bank:'',active:true,ts:Date.now()};
+    S.sp.push(supObj);
+   }
+   S.spBuy.push({
+    id:Date.now()+1000+i,
+    supId:supObj.id,
+    supName:supObj.name,
+    item,
+    details:[],
+    total,
+    paid:Math.min(paid,total),
+    dueDate,
+    note,
+    ts:Date.now()
+   });
+   added++;
+  }
+
+  inp.value='';
+  if(!added){alert('Tidak ada baris catatan pembelian valid di CSV');return}
+  createInternalBackup(true);
+  render();
+  alert(`Impor CSV selesai: ${added} catatan pembelian ditambahkan.`);
+ };
+ reader.readAsText(f);
+}
 
 function vSuppliers(){
  if(!Array.isArray(S.sp))S.sp=[];
  if(!Array.isArray(S.spBuy))S.spBuy=[];
- const tabs=`<div class="tabs">${[['list','Data Supplier'],['buy','Pembelian & Hutang'],['io','Backup & CSV']].map(([k,l])=>`<button class="tab ${supTab==k?'on':''}" onclick="supTab='${k}';render()">${l}</button>`).join('')}</div>`;
+ const tabs=`<div class="tabs">${[['list','Data Supplier'],['buy','Catatan Pembelian Supplier'],['io','Backup & CSV']].map(([k,l])=>`<button class="tab ${supTab==k?'on':''}" onclick="supTab='${k}';csvMenuOpen=false;render()">${l}</button>`).join('')}</div>`;
 
  if(supTab==='io'){
   const bk=S.spBackup;
@@ -1649,7 +1741,15 @@ function vSuppliers(){
    :allBuys;
   const filteredSupObj=spbHistFilter?S.sp.find(x=>String(x.id)===String(spbHistFilter)):null;
 
-  return tabs+
+  const csvDropdown=`<div style="position:relative;display:flex;justify-content:flex-end;margin-bottom:10px">
+   <button type="button" class="b s" onclick="csvMenuOpen=!csvMenuOpen;render()">📄 CSV ▾</button>
+   ${csvMenuOpen?`<div style="position:absolute;top:100%;right:0;margin-top:4px;background:var(--cd);border:1px solid var(--br);border-radius:10px;box-shadow:var(--sh);padding:6px;z-index:25;min-width:210px">
+    <button type="button" class="b s" style="width:100%;text-align:left;border:0;margin-bottom:4px" onclick="csvMenuOpen=false;render();exportPurchaseCsv()">⬇️ Ekspor CSV Pembelian</button>
+    <label class="b s" style="display:block;width:100%;text-align:left;border:0;cursor:pointer">⬆️ Impor CSV Pembelian<input type="file" accept=".csv,text/csv" style="display:none" onchange="csvMenuOpen=false;importPurchaseCsv(this)"></label>
+   </div>`:''}
+  </div>`;
+
+  return tabs+csvDropdown+
    `<div class="st" style="margin-bottom:12px">
     <div class="cd"><div class="ic">🧾</div><div><div class="m">Total Pembelian</div><div class="v">${rp(allTotal)}</div><div class="m">${S.spBuy.length} transaksi</div></div></div>
     <div class="cd"><div class="ic">💳</div><div><div class="m">Sisa Hutang Supplier</div><div class="v ${allDebt>0?'no':'ok'}">${rp(allDebt)}</div><div class="m">${allDebt>0?'Perlu dibayar':'Lunas semua'}</div></div></div>
@@ -1708,8 +1808,6 @@ function vSuppliers(){
      <input id="spb_tot" type="number" min="0" inputmode="numeric" placeholder="Otomatis dari total nominal barang" value="${spbDraftItems.reduce((a,r)=>a+spbLineSubtotal(r),0)||''}">
      <label class="m" style="display:block;margin-bottom:4px">Sudah Dibayar / DP (Rp)</label>
      <input id="spb_paid" type="number" min="0" inputmode="numeric" placeholder="0 jika hutang penuh">
-     <label class="m" style="display:block;margin-bottom:4px">Jatuh Tempo Pembayaran (opsional)</label>
-     <input id="spb_due" placeholder="Mis. 25 Des 2026 atau Tempo 7 hari">
      <label class="m" style="display:block;margin-bottom:4px">Catatan Tambahan</label>
      <input id="spb_note" placeholder="Mis. Transfer BCA / titip nota">
      <label class="r m" style="justify-content:flex-start;gap:8px;margin-bottom:10px;cursor:pointer">
@@ -1736,6 +1834,11 @@ function vSuppliers(){
     </div>`;
    }).join('')||'<div class="m">Belum ada supplier.</div>')+
    `</div></div>`+
+   `<div class="cd">
+    <b>Jatuh Tempo Pembayaran</b>
+    <div class="m" style="margin-top:4px;margin-bottom:8px">Pilih tanggal jatuh tempo di kalender sebelum menyimpan pembelian di atas (opsional).</div>
+    <input id="spb_due" type="date" style="margin:0">
+   </div>`+
    `<div class="cd" id="spb_hist_box">
     <div class="r">
      <b>Riwayat Pembelian Supplier${filteredSupObj?' — '+esc(filteredSupObj.name):''} (${filteredBuys.length})</b>
@@ -1744,7 +1847,7 @@ function vSuppliers(){
     <div style="margin-top:8px">`+
     (filteredBuys.map(b=>{
      const rem=Math.max(0,(+b.total||0)-(+b.paid||0));
-     return `<div class="r it"><div><b>${esc(b.supName)}</b> · ${esc(b.item)}<div class="m">${esc(fd(b.ts))} · Total ${rp(b.total)} · Terbayar ${rp(b.paid)}${b.dueDate?' · Jatuh tempo: '+esc(b.dueDate):''}${b.note?' · '+esc(b.note):''}</div></div><div style="text-align:right">${rem>0?`<b class="no">Hutang ${rp(rem)}</b><div><button class="b s" style="margin-top:4px;padding:4px 8px;font-size:12px" onclick="paySupplierDebt(${b.id})">Lunasi</button></div>`:'<b class="ok">Lunas</b>'}</div></div>`;
+     return `<div class="r it"><div><b>${esc(b.supName)}</b> · ${esc(b.item)}<div class="m">${esc(fd(b.ts))} · Total ${rp(b.total)} · Terbayar ${rp(b.paid)}${b.dueDate?' · Jatuh tempo: '+esc(b.dueDate):''}${b.note?' · '+esc(b.note):''}</div></div><div style="text-align:right;display:flex;flex-direction:column;align-items:flex-end;gap:4px">${rem>0?`<b class="no">Hutang ${rp(rem)}</b><button class="b s" style="padding:4px 8px;font-size:12px" onclick="paySupplierDebt(${b.id})">Lunasi</button>`:'<b class="ok">Lunas</b>'}<button class="b s" style="padding:4px 8px;font-size:12px;color:var(--dn);border-color:var(--dn)" onclick="ask('spb${b.id}',()=>deleteSupplierPurchase(${b.id}))">${armed=='spb'+b.id?'Yakin?':'Hapus'}</button></div></div>`;
     }).join('')||'<div class="m">Belum ada riwayat pembelian untuk supplier ini.</div>')+
    `</div></div>`;
  }
