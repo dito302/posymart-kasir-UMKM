@@ -1711,19 +1711,25 @@ function vSuppliers(){
  const tabs=`<div class="tabs">${[['list','Data Supplier'],['buy','Catatan Pembelian Supplier'],['io','Data Pembelian dari Supplier']].map(([k,l])=>`<button class="tab ${supTab==k?'on':''}" onclick="supTab='${k}';csvMenuOpen=false;render()">${l}</button>`).join('')}</div>`;
 
 const bk=S.spBackup;
- const csvDropdown=`<div style="position:relative;display:flex;justify-content:flex-end;margin-bottom:10px">
-  <button type="button" class="b s" onclick="csvMenuOpen=!csvMenuOpen;render()">📄 CSV & Backup ▾</button>
-  ${csvMenuOpen?`<div style="position:absolute;top:100%;right:0;margin-top:4px;background:var(--cd);border:1px solid var(--br);border-radius:12px;box-shadow:var(--sh);padding:10px;z-index:25;width:270px;max-width:88vw">
-   <div style="font-size:12px;font-weight:700;margin-bottom:6px">CSV Pembelian & Supplier</div>
-   <button type="button" class="b s" style="width:100%;text-align:left;margin-bottom:4px" onclick="csvMenuOpen=false;render();exportPurchaseCsv()">⬇️ Ekspor CSV Pembelian</button>
-   <label class="b s" style="display:block;width:100%;text-align:left;cursor:pointer;margin-bottom:4px">⬆️ Impor CSV Pembelian<input type="file" accept=".csv,text/csv" style="display:none" onchange="csvMenuOpen=false;importPurchaseCsv(this)"></label>
-   <button type="button" class="b s" style="width:100%;text-align:left;margin-bottom:4px" onclick="csvMenuOpen=false;render();exportSupplierCsv()">⬇️ Ekspor CSV Supplier</button>
-   <label class="b s" style="display:block;width:100%;text-align:left;cursor:pointer">⬆️ Impor CSV Supplier<input type="file" accept=".csv,text/csv" style="display:none" onchange="csvMenuOpen=false;importSupplierCsv(this)"></label>
-   <div style="border-top:1px solid var(--br);margin:8px 0"></div>
+ const csvDropdown=`<div style="margin-bottom:10px">
+  <div style="display:flex;justify-content:flex-end">
+   <button type="button" class="b s" onclick="csvMenuOpen=!csvMenuOpen;render()">📄 CSV & Backup ${csvMenuOpen?'▴':'▾'}</button>
+  </div>
+  ${csvMenuOpen?`<div class="cd" style="margin-top:8px;margin-bottom:0">
+   <div style="font-size:12px;font-weight:700;margin-bottom:8px">CSV Pembelian & Supplier</div>
+   <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
+    <button type="button" class="b s" style="text-align:left" onclick="csvMenuOpen=false;exportPurchaseCsv()">⬇️ Ekspor CSV Pembelian</button>
+    <label class="b s" style="display:block;text-align:left;cursor:pointer;margin:0">⬆️ Impor CSV Pembelian<input type="file" accept=".csv,text/csv" style="display:none" onchange="csvMenuOpen=false;importPurchaseCsv(this)"></label>
+    <button type="button" class="b s" style="text-align:left" onclick="csvMenuOpen=false;exportSupplierCsv()">⬇️ Ekspor CSV Supplier</button>
+    <label class="b s" style="display:block;text-align:left;cursor:pointer;margin:0">⬆️ Impor CSV Supplier<input type="file" accept=".csv,text/csv" style="display:none" onchange="csvMenuOpen=false;importSupplierCsv(this)"></label>
+   </div>
+   <div style="border-top:1px solid var(--br);margin:10px 0"></div>
    <div style="font-size:12px;font-weight:700;margin-bottom:4px">Backup Internal Supplier</div>
-   <div class="m" style="font-size:11px;margin-bottom:6px">${bk?`Terakhir: <b>${esc(fd(bk.savedAt))}</b> (${(bk.suppliers||[]).length} supplier · ${(bk.purchases||[]).length} beli)`:'Belum ada backup internal.'}</div>
-   <button type="button" class="b" style="width:100%;padding:7px 10px;font-size:12px;margin-bottom:4px" onclick="csvMenuOpen=false;createInternalBackup(false)">💾 Simpan Backup Sekarang</button>
-   <button type="button" class="b s" style="width:100%;padding:7px 10px;font-size:12px" onclick="csvMenuOpen=false;restoreInternalBackup()">♻️ Pulihkan Backup</button>
+   <div class="m" style="font-size:11px;margin-bottom:8px">${bk?`Terakhir: <b>${esc(fd(bk.savedAt))}</b> (${(bk.suppliers||[]).length} supplier · ${(bk.purchases||[]).length} beli)`:'Belum ada backup internal.'}</div>
+   <div class="r" style="gap:6px">
+    <button type="button" class="b" style="flex:1;padding:8px 10px;font-size:12px" onclick="csvMenuOpen=false;createInternalBackup(false)">💾 Simpan Backup Sekarang</button>
+    <button type="button" class="b s" style="flex:1;padding:8px 10px;font-size:12px" onclick="csvMenuOpen=false;restoreInternalBackup()">♻️ Pulihkan Backup</button>
+   </div>
   </div>`:''}
  </div>`;
 
