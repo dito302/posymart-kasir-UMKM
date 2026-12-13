@@ -214,7 +214,7 @@ function ensureSchema(){
   });
 }
 ensureSchema();
-
+if(!S){S={n:0,p:[],s:[],m:[],d:[],c:[],cl:[],u:[{id:1,name:'Pemilik',role:'Admin'}],sup:[],po:[],poRet:[],cfg:{store:'PosyMart',tax:0,payMethods:['Tunai','Transfer Bank','QRIS']}};ensureSchema();}
 const save=()=>{
   try{localStorage.setItem('posy2',JSON.stringify(S))}
   catch(e){alert('Penyimpanan penuh! Gunakan ukuran gambar lebih kecil atau hapus lampiran lama.')}
@@ -859,4 +859,16 @@ function toggleVarMode(on){
 }
 let tempName='',tempPrice='',tempBarcode='',tempCat='',tempEmoji='';
 function syncProdInputs(){
- if($('#pn'))tempName=$('#pn').value;if($('#pp'))tempPrice
+ if($('#pn'))tempName=$('#pn').value;if($('#pp'))tempPrice=$('#pp').value;if($('#pb'))tempBarcode=$('#pb').value;if($('#pc'))tempCat=$('#pc').value;if($('#pe'))tempEmoji=$('#pe').value;}
+  function vProd(){return `<div class="cd"><b>Produk</b><div class="m">Halaman kelola produk belum diisi.</div></div>`}
+function vWarehouse(){return `<div class="cd"><b>Gudang</b><div class="m">Halaman stok & mutasi gudang belum diisi.</div></div>`}
+function vSupplier(){return `<div class="cd"><b>Supplier</b><div class="m">Halaman supplier & pembelian belum diisi.</div></div>`}
+function vCust(){return `<div class="cd"><b>Pelanggan</b><div class="m">Halaman pelanggan member belum diisi.</div></div>`}
+function vOrd(){return `<div class="cd"><b>Pesanan</b><div class="m">Halaman riwayat pesanan belum diisi.</div></div>`}
+function vRep(){return `<div class="cd"><b>Laporan</b><div class="m">Halaman laporan laba/rugi & HPP belum diisi.</div></div>`}
+function vRet(){return `<div class="cd"><b>Retur</b><div class="m">Halaman retur transaksi belum diisi.</div></div>`}
+function vDisc(){return `<div class="cd"><b>Diskon</b><div class="m">Halaman promo & diskon belum diisi.</div></div>`}
+function vUser(){return `<div class="cd"><b>Pengguna</b><div class="m">Halaman akun & hak akses belum diisi.</div></div>`}
+function vSet(){return `<div class="cd"><b>Pengaturan</b><div class="m">Halaman pengaturan toko & tema belum diisi.</div></div>`}
+function openCS(){modal(`<b>🎧 Customer Service</b><div class="m" style="margin-top:8px">Bantuan PosyMart Kasir siap digunakan.</div><button class="b g" style="width:100%;margin-top:12px" onclick="closeM()">Tutup</button>`)}
+  </script></body></html>
