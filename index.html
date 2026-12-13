@@ -1081,7 +1081,7 @@ function vProd(){
  if(pt=='list')return tabs+`<div class="cd"><b>${e?'Ubah produk':'Tambah produk'}</b><div style="margin-top:10px">
  <b style="font-size:13px">Informasi produk</b>
  <div style="margin-top:10px">
-  <div class="upbox"><div class="upprev">${prevHtml}</div><div style="flex:1"><label class="m" style="display:block;margin-bottom:4px"><b style="color:var(--tx)">Upload Logo / Foto Produk</b></label><div class="m" style="margin-bottom:6px">Pilih gambar dari galeri/komputer (otomatis dikompres)</div><input type="file" accept="image/*" style="margin:0;padding:6px;font-size:12px" onchange="handleImg(this)">${tempImg?`<button type="button" class="b s" style="margin-top:6px" onclick="tempImg='';render()">Hapus Foto</button>`:''}</div></div>
+  <div class="upbox"><div class="upprev">${prevHtml}</div><div style="flex:1"><label class="m" style="display:block;margin-bottom:4px"><b style="color:var(--tx)">Upload Logo / Foto Produk</b></label><div class="m" style="margin-bottom:6px">Pilih gambar dari galeri/komputer (gunakan rasio 1:1 agar foto foto produk rapi)</div><input type="file" accept="image/*" style="margin:0;padding:6px;font-size:12px" onchange="handleImg(this)">${tempImg?`<button type="button" class="b s" style="margin-top:6px" onclick="tempImg='';render()">Hapus Foto</button>`:''}</div></div>
   <label class="m" style="display:block;margin-bottom:4px">Nama produk</label>
   <input id="pn" placeholder="Masukkan nama produk" value="${esc(tempName||(e?e.name:''))}" oninput="tempName=this.value">
   <label class="m" style="display:block;margin-bottom:4px">Harga (Rp)</label>
