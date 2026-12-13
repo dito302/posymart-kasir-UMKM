@@ -188,6 +188,8 @@ let S=null;try{S=JSON.parse(localStorage.getItem('posy2'))}catch(e){}
 if(S&&!S.cl)S.cl=[];
 if(S&&!S.c)S.c=[];
 if(S&&!S.sp)S.sp=[];
+if(S&&!S.spBuy)S.spBuy=[];
+if(S&&!S.spBackup)S.spBackup=null;
 const save=()=>{try{localStorage.setItem('posy2',JSON.stringify(S))}catch(e){alert('Penyimpanan penuh! Gunakan ukuran gambar lebih kecil.')}};
 const SHEET_URL = 'https://script.google.com/macros/s/AKfycbxrPfjDvL1azIdWOZriceUmIFaEcDaxWbB9dJ11eZKtNOoxF6ZC_Ab2bbnSp83A4QIu/exec';
 const sheetQueueKey = 'posy2_sheet_q';
@@ -1232,35 +1234,310 @@ function saveM(){
  p.stock+=t=='in'?n:-n;S.m.push({ts:Date.now(),name:p.name,type:t,qty:n,note:$('#so').value||(t=='in'?'Barang masuk':'Barang keluar')});save();pt='hist';render();
 }
   // === FITUR SUPPLIER ===
+let supEditId=null, supTab='list';
+
+function resetSupForm(){
+ supEditId=null;
+ ['sup_name','sup_phone','sup_goods','sup_addr','sup_bank'].forEach(id=>{
+  if($('#'+id))$('#'+id).value='';
+ });
+}
+
+function startEditSup(id){
+ const sp=(S.sp||[]).find(x=>x.id==id);
+ if(!sp)return;
+ supEditId=sp.id;
+ supTab='list';
+ render();
+ if($('#sup_name'))$('#sup_name').value=sp.name||'';
+ if($('#sup_phone'))$('#sup_phone').value=sp.phone||'';
+ if($('#sup_goods'))$('#sup_goods').value=sp.goods||'';
+ if($('#sup_addr'))$('#sup_addr').value=sp.addr||'';
+ if($('#sup_bank'))$('#sup_bank').value=sp.bank||'';
+ $('#mn').scrollTop=0;
+}
+
+function toggleSupActive(id){
+ const sp=(S.sp||[]).find(x=>x.id==id);
+ if(!sp)return;
+ sp.active=(sp.active===false)?true:false;
+ save();
+ render();
+}
+
+function createInternalBackup(silent=false){
+ if(!Array.isArray(S.sp))S.sp=[];
+ if(!Array.isArray(S.spBuy))S.spBuy=[];
+ S.spBackup={
+  savedAt:Date.now(),
+  suppliers:JSON.parse(JSON.stringify(S.sp)),
+  purchases:JSON.parse(JSON.stringify(S.spBuy))
+ };
+ save();
+ if(!silent)render();
+}
+
+function restoreInternalBackup(){
+ if(!S.spBackup||!Array.isArray(S.spBackup.suppliers)){
+  alert('Belum ada data backup internal tersimpan.');
+  return;
+ }
+ if(!confirm('Pulihkan data supplier dan pembelian dari backup internal terakhir?'))return;
+ S.sp=JSON.parse(JSON.stringify(S.spBackup.suppliers));
+ S.spBuy=JSON.parse(JSON.stringify(S.spBackup.purchases||[]));
+ save();
+ render();
+ alert('Data supplier berhasil dipulihkan dari backup internal.');
+}
+
 function saveSupplier(){
  if(!Array.isArray(S.sp))S.sp=[];
  const name=($('#sup_name')?.value||'').trim();
  const phone=($('#sup_phone')?.value||'').trim();
  const goods=($('#sup_goods')?.value||'').trim();
  const addr=($('#sup_addr')?.value||'').trim();
+ const bank=($('#sup_bank')?.value||'').trim();
  if(!name){alert('Isi nama supplier terlebih dahulu');return}
- S.sp.push({id:Date.now(),name,phone,goods,addr,ts:Date.now()});
- save();
+
+ if(supEditId){
+  const rec=S.sp.find(x=>x.id==supEditId);
+  if(rec)Object.assign(rec,{name,phone,goods,addr,bank});
+ }else{
+  S.sp.push({id:Date.now(),name,phone,goods,addr,bank,active:true,ts:Date.now()});
+ }
+
+ resetSupForm();
+ createInternalBackup(true);
  render();
+}
+
+function supStats(supId){
+ const buys=(S.spBuy||[]).filter(b=>String(b.supId)===String(supId));
+ const totalBuy=buys.reduce((a,b)=>a+(+b.total||0),0);
+ const debt=buys.reduce((a,b)=>a+Math.max(0,(+b.total||0)-(+b.paid||0)),0);
+ return {buys,totalBuy,debt};
+}
+
+function addSupplierPurchase(){
+ if(!Array.isArray(S.spBuy))S.spBuy=[];
+ const supId=$('#spb_sup')?.value||'';
+ const item=($('#spb_item')?.value||'').trim();
+ const total=Math.max(0,parseInt($('#spb_tot')?.value,10)||0);
+ const paid=Math.max(0,parseInt($('#spb_paid')?.value,10)||0);
+ const note=($('#spb_note')?.value||'').trim();
+ const sp=(S.sp||[]).find(x=>String(x.id)===String(supId));
+ if(!sp){alert('Pilih supplier terlebih dahulu');return}
+ if(!item||!(total>0)){alert('Isi barang yang dibeli dan total pembelian');return}
+
+ S.spBuy.push({
+  id:Date.now(),
+  supId:sp.id,
+  supName:sp.name,
+  item,
+  total,
+  paid:Math.min(paid,total),
+  note,
+  ts:Date.now()
+ });
+ createInternalBackup(true);
+ render();
+}
+
+function paySupplierDebt(buyId){
+ const b=(S.spBuy||[]).find(x=>x.id==buyId);
+ if(!b)return;
+ b.paid=+b.total||0;
+ b.lastPayTs=Date.now();
+ createInternalBackup(true);
+ render();
+}
+
+function csvCell(v){
+ const s=String(v===undefined||v===null?'':v).replace(/"/g,'""');
+ return `"${s}"`;
+}
+
+function exportSupplierCsv(){
+ if(!Array.isArray(S.sp))S.sp=[];
+ const header=['nama','wa','kategori','alamat','rekening','status','total_pembelian','sisa_hutang'];
+ const rows=S.sp.map(sp=>{
+  const st=supStats(sp.id);
+  return [
+   csvCell(sp.name),
+   csvCell(sp.phone||''),
+   csvCell(sp.goods||''),
+   csvCell(sp.addr||''),
+   csvCell(sp.bank||''),
+   csvCell(sp.active===false?'Nonaktif':'Aktif'),
+   csvCell(st.totalBuy),
+   csvCell(st.debt)
+  ].join(',');
+ });
+ const csv='\uFEFF'+[header.join(','),...rows].join('\r\n');
+ const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'});
+ const url=URL.createObjectURL(blob);
+ const a=document.createElement('a');
+ a.href=url;
+ a.download='supplier_'+dk(Date.now())+'.csv';
+ document.body.appendChild(a);
+ a.click();
+ a.remove();
+ URL.revokeObjectURL(url);
+}
+
+function splitCsvLine(line){
+ const out=[];
+ let cur='', inQ=false;
+ for(let i=0;i<line.length;i++){
+  const ch=line[i];
+  if(ch==='"'){
+   if(inQ && line[i+1]==='"'){cur+='"';i++;}
+   else inQ=!inQ;
+  }else if((ch===','||ch===';')&&!inQ){
+   out.push(cur.trim());
+   cur='';
+  }else{
+   cur+=ch;
+  }
+ }
+ out.push(cur.trim());
+ return out;
+}
+
+function importSupplierCsv(inp){
+ const f=inp.files&&inp.files[0];
+ if(!f)return;
+ const reader=new FileReader();
+ reader.onload=e=>{
+  const raw=String(e.target.result||'').replace(/^\uFEFF/,'');
+  const lines=raw.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+  if(!lines.length){alert('File CSV kosong');return}
+  if(!Array.isArray(S.sp))S.sp=[];
+
+  let startIdx=0;
+  const firstCols=splitCsvLine(lines[0]).map(x=>x.toLowerCase());
+  if(firstCols[0]==='nama'||firstCols[0]==='nama supplier'||firstCols[0]==='name'){
+   startIdx=1;
+  }
+
+  let added=0, updated=0;
+  for(let i=startIdx;i<lines.length;i++){
+   const cols=splitCsvLine(lines[i]);
+   const name=(cols[0]||'').trim();
+   if(!name)continue;
+   const phone=(cols[1]||'').trim();
+   const goods=(cols[2]||'').trim();
+   const addr=(cols[3]||'').trim();
+   const bank=(cols[4]||'').trim();
+   const statusRaw=(cols[5]||'').trim().toLowerCase();
+   const active=!(statusRaw==='nonaktif'||statusRaw==='non-aktif'||statusRaw==='inactive'||statusRaw==='0'||statusRaw==='false');
+
+   const existing=S.sp.find(x=>String(x.name||'').trim().toLowerCase()===name.toLowerCase());
+   if(existing){
+    Object.assign(existing,{name,phone,goods,addr,bank,active});
+    updated++;
+   }else{
+    S.sp.push({id:Date.now()+i,name,phone,goods,addr,bank,active,ts:Date.now()});
+    added++;
+   }
+  }
+
+  inp.value='';
+  if(!added&&!updated){alert('Tidak ada baris data supplier valid yang ditemukan di CSV');return}
+  createInternalBackup(true);
+  render();
+  alert(`Impor CSV selesai: ${added} supplier baru ditambah, ${updated} supplier diperbarui.`);
+ };
+ reader.readAsText(f);
 }
 
 function vSuppliers(){
  if(!Array.isArray(S.sp))S.sp=[];
+ if(!Array.isArray(S.spBuy))S.spBuy=[];
+ const tabs=`<div class="tabs">${[['list','Data Supplier'],['buy','Pembelian & Hutang'],['io','Backup & CSV']].map(([k,l])=>`<button class="tab ${supTab==k?'on':''}" onclick="supTab='${k}';render()">${l}</button>`).join('')}</div>`;
+
+ if(supTab==='io'){
+  const bk=S.spBackup;
+  return tabs+
+   `<div class="cd"><b>Backup Internal (Di Dalam Fitur Supplier)</b>
+    <div class="m" style="margin-top:4px">Tersimpan terpisah di dalam fitur ini tanpa mengirim ke Google Sheets.</div>
+    <div class="m" style="margin-top:8px">${bk?`Backup terakhir: <b>${esc(fd(bk.savedAt))}</b> (${(bk.suppliers||[]).length} supplier · ${(bk.purchases||[]).length} riwayat beli)`:'Belum ada backup internal tersimpan.'}</div>
+    <div class="r" style="margin-top:10px;gap:8px;flex-wrap:wrap">
+     <button type="button" class="b" onclick="createInternalBackup(false)">Simpan Backup Sekarang</button>
+     <button type="button" class="b s" onclick="restoreInternalBackup()">Pulihkan Backup</button>
+    </div>
+   </div>`+
+   `<div class="cd"><b>Ekspor & Impor CSV (Excel / Google Sheets)</b>
+    <div class="m" style="margin-top:4px">Urutan kolom CSV: <code>nama,wa,kategori,alamat,rekening,status</code></div>
+    <div style="margin-top:10px">
+     <button type="button" class="b" style="width:100%;margin-bottom:12px" onclick="exportSupplierCsv()">⬇️ Ekspor CSV Supplier</button>
+     <label class="m" style="display:block;margin-bottom:4px"><b>⬆️ Impor CSV dari Spreadsheet</b></label>
+     <input type="file" accept=".csv,text/csv" style="margin:0;padding:6px;font-size:12px" onchange="importSupplierCsv(this)">
+    </div>
+   </div>`;
+ }
+
+ if(supTab==='buy'){
+  const allTotal=(S.spBuy||[]).reduce((a,b)=>a+(+b.total||0),0);
+  const allDebt=(S.spBuy||[]).reduce((a,b)=>a+Math.max(0,(+b.total||0)-(+b.paid||0)),0);
+  const activeSups=S.sp.filter(x=>x.active!==false);
+  const buys=[...(S.spBuy||[])].reverse();
+
+  return tabs+
+   `<div class="st" style="margin-bottom:12px">
+    <div class="cd"><div class="ic">🧾</div><div><div class="m">Total Pembelian</div><div class="v">${rp(allTotal)}</div><div class="m">${S.spBuy.length} transaksi</div></div></div>
+    <div class="cd"><div class="ic">💳</div><div><div class="m">Sisa Hutang Supplier</div><div class="v ${allDebt>0?'no':'ok'}">${rp(allDebt)}</div><div class="m">${allDebt>0?'Perlu dibayar':'Lunas semua'}</div></div></div>
+   </div>`+
+   `<div class="cd"><b>Catat Pembelian ke Supplier</b><div style="margin-top:10px">
+    <label class="m" style="display:block;margin-bottom:4px">Pilih Supplier *</label>
+    <select id="spb_sup">${activeSups.map(x=>`<option value="${x.id}">${esc(x.name)}${x.goods?' ('+esc(x.goods)+')':''}</option>`).join('')||'<option value="">Belum ada supplier aktif</option>'}</select>
+    <label class="m" style="display:block;margin-bottom:4px">Barang / Bahan yang Dibeli *</label>
+    <input id="spb_item" placeholder="Mis. 5 kg Robusta Temanggung + 200 cup">
+    <label class="m" style="display:block;margin-bottom:4px">Total Pembelian (Rp) *</label>
+    <input id="spb_tot" type="number" min="0" inputmode="numeric" placeholder="Mis. 750000">
+    <label class="m" style="display:block;margin-bottom:4px">Sudah Dibayar / DP (Rp)</label>
+    <input id="spb_paid" type="number" min="0" inputmode="numeric" placeholder="0 jika hutang penuh">
+    <label class="m" style="display:block;margin-bottom:4px">Catatan / Jatuh Tempo</label>
+    <input id="spb_note" placeholder="Mis. Tempo 7 hari / transfer BCA">
+    <button class="b" onclick="addSupplierPurchase()">Simpan Pembelian</button>
+   </div></div>`+
+   `<div class="cd"><b>Ringkasan per Supplier</b><div style="margin-top:8px">`+
+   (S.sp.map(sp=>{
+    const st=supStats(sp.id);
+    return `<div class="r it"><div><b>${esc(sp.name)}</b> ${sp.active===false?'<span class="m">(Nonaktif)</span>':''}<div class="m">Total beli: <b>${rp(st.totalBuy)}</b> · ${st.buys.length}x transaksi</div></div><div style="text-align:right"><div class="m">Sisa hutang</div><b class="${st.debt>0?'no':'ok'}">${rp(st.debt)}</b></div></div>`;
+   }).join('')||'<div class="m">Belum ada supplier.</div>')+
+   `</div></div>`+
+   `<div class="cd"><b>Riwayat Pembelian Supplier (${buys.length})</b><div style="margin-top:8px">`+
+   (buys.map(b=>{
+    const rem=Math.max(0,(+b.total||0)-(+b.paid||0));
+    return `<div class="r it"><div><b>${esc(b.supName)}</b> · ${esc(b.item)}<div class="m">${esc(fd(b.ts))} · Total ${rp(b.total)} · Terbayar ${rp(b.paid)}${b.note?' · '+esc(b.note):''}</div></div><div style="text-align:right">${rem>0?`<b class="no">Hutang ${rp(rem)}</b><div><button class="b s" style="margin-top:4px;padding:4px 8px;font-size:12px" onclick="paySupplierDebt(${b.id})">Lunasi</button></div>`:'<b class="ok">Lunas</b>'}</div></div>`;
+   }).join('')||'<div class="m">Belum ada riwayat pembelian supplier.</div>')+
+   `</div></div>`;
+ }
+
  const list=[...S.sp].reverse();
- return `<div class="cd"><b>Tambah supplier baru</b><div style="margin-top:10px">
-  <label class="m" style="display:block;margin-bottom:4px">Nama supplier / pemasok *</label>
-  <input id="sup_name" placeholder="Mis. CV Sumber Makmur Kopi">
-  <label class="m" style="display:block;margin-bottom:4px">No. HP / WhatsApp</label>
-  <input id="sup_phone" type="tel" placeholder="Mis. 0812-3456-7890">
-  <label class="m" style="display:block;margin-bottom:4px">Barang / kategori yang disuplai</label>
-  <input id="sup_goods" placeholder="Mis. Biji kopi, susu UHT, kemasan cup">
-  <label class="m" style="display:block;margin-bottom:4px">Alamat / catatan</label>
-  <input id="sup_addr" placeholder="Mis. Jl. Merdeka No. 12">
-  <button class="b" onclick="saveSupplier()">Simpan Supplier</button>
- </div></div>`+
- `<div class="cd"><b>Daftar Supplier (${list.length})</b><div style="margin-top:8px">`+
- (list.map(sp=>`<div class="r it"><div><b>${esc(sp.name)}</b> <span class="tg">Supplier</span><div class="m">${esc(sp.phone||'Tanpa kontak')}${sp.goods?' · '+esc(sp.goods):''}</div>${sp.addr?`<div class="m">Alamat: ${esc(sp.addr)}</div>`:''}</div><button class="b s" onclick="ask('sp${sp.id}',()=>{S.sp=S.sp.filter(y=>y.id!=${sp.id});save();render()})">${armed=='sp'+sp.id?'Yakin?':'Hapus'}</button></div>`).join('')||'<div class="m">Belum ada data supplier.</div>')+
- `</div></div>`;
+ return tabs+
+  `<div class="cd"><b>${supEditId?'Ubah data supplier':'Tambah supplier baru'}</b><div style="margin-top:10px">
+   <label class="m" style="display:block;margin-bottom:4px">Nama supplier / pemasok *</label>
+   <input id="sup_name" placeholder="Mis. CV Sumber Makmur Kopi">
+   <label class="m" style="display:block;margin-bottom:4px">No. WhatsApp supplier atau sales</label>
+   <input id="sup_phone" type="tel" placeholder="Mis. 0812-3456-7890">
+   <label class="m" style="display:block;margin-bottom:4px">Kategori barang</label>
+   <input id="sup_goods" placeholder="Mis. Biji kopi, susu UHT, kemasan cup">
+   <label class="m" style="display:block;margin-bottom:4px">Alamat supplier</label>
+   <input id="sup_addr" placeholder="Mis. Jl. Merdeka No. 12">
+   <label class="m" style="display:block;margin-bottom:4px">Rekening supplier</label>
+   <input id="sup_bank" placeholder="Mis. BCA 1234567890 a/n CV Sumber Makmur">
+   <button class="b" onclick="saveSupplier()">${supEditId?'Simpan Perubahan':'Simpan Supplier'}</button>
+   ${supEditId?`<button type="button" class="b g" onclick="resetSupForm();render()">Batal</button>`:''}
+  </div></div>`+
+  `<div class="cd"><b>Daftar Supplier (${list.length})</b><div style="margin-top:8px">`+
+  (list.map(sp=>{
+   const isAct=sp.active!==false;
+   const st=supStats(sp.id);
+   return `<div class="r it" style="${isAct?'':'opacity:.6'}"><div><b>${esc(sp.name)}</b> <span class="tg">${isAct?'Aktif':'Nonaktif'}</span><div class="m">${esc(sp.phone||'Tanpa WA')}${sp.goods?' · '+esc(sp.goods):''}</div>${sp.addr?`<div class="m">Alamat: ${esc(sp.addr)}</div>`:''}${sp.bank?`<div class="m">Rekening: ${esc(sp.bank)}</div>`:''}<div class="m">Total beli: <b>${rp(st.totalBuy)}</b> · Sisa hutang: <b class="${st.debt>0?'no':'ok'}">${rp(st.debt)}</b></div></div><div style="display:flex;flex-direction:column;gap:4px"><button class="b s" onclick="startEditSup(${sp.id})">Edit</button><button class="b s" onclick="toggleSupActive(${sp.id})">${isAct?'Nonaktifkan':'Aktifkan'}</button><button class="b s" onclick="ask('sp${sp.id}',()=>{S.sp=S.sp.filter(y=>y.id!=${sp.id});createInternalBackup(true);render()})">${armed=='sp'+sp.id?'Yakin?':'Hapus'}</button></div></div>`;
+  }).join('')||'<div class="m">Belum ada data supplier.</div>')+
+  `</div></div>`;
 }
 
 // === FITUR CUSTOMER SERVICE INTERAKTIF ===
@@ -1474,7 +1751,7 @@ function vSet(){
  </div>
  <div class="cd"><b>Data</b><div class="m" style="margin:6px 0 10px">Data tersimpan di browser perangkat ini saja.</div><button class="b s" onclick="ask('demo',demo)">${armed=='demo'?'Yakin? Data lama diganti':'Muat data contoh'}</button> <button class="b s" onclick="ask('wipe',wipe)">${armed=='wipe'?'Yakin? Semua terhapus':'Kosongkan semua data'}</button></div>`;
 }
-function wipe(){ME=null;try{localStorage.removeItem('posy_sess')}catch(e){}S={p:[],s:[],m:[],c:[],d:[],cl:[],u:[{id:1,name:'Pemilik',role:'Admin'}],cfg:{store:'PosyMart',tax:0},n:0};save();render()}
+function wipe(){ME=null;try{localStorage.removeItem('posy_sess')}catch(e){}S={p:[],s:[],m:[],c:[],d:[],cl:[],sp:[],spBuy:[],spBackup:null,u:[{id:1,name:'Pemilik',role:'Admin'}],cfg:{store:'PosyMart',tax:0},n:0};save();render()}
 function vRep(){
  if(live().length<3)return `<div class="cd m">Butuh beberapa transaksi untuk analisis tren. Muat data contoh di Pengaturan.</div>`;
  const DAY=864e5,now=Date.now(),days=[];for(let i=29;i>=0;i--)days.push(dk(now-i*DAY));
