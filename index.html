@@ -541,13 +541,12 @@ $('#sb').innerHTML=`<div class="logo">🛍 ${esc(S.cfg.store)}</div>`+NAV.filter
 
 const V={dash:vDash,sales:vSales,salesDetail:vSalesDetail,closing:vClose,products:vProd,warehouse:vWarehouse,suppliers:vSuppliers,customers:vCust,orders:vOrd,reports:vRep,returns:vRet,discounts:vDisc,users:vUser,settings:vSet};
 
-const keep=document.activeElement&&document.activeElement.id=='sq';
+const prevFocusId=document.activeElement?document.activeElement.id:'';
 
 $('#mn').innerHTML=head()+V[pg]();
 
-if(keep){const e=$('#sq');e.focus();e.setSelectionRange(q.length,q.length)}
-
-}
+if(prevFocusId==='sq'){const e=$('#sq');if(e){e.focus();e.setSelectionRange(q.length,q.length)}}
+if(prevFocusId==='wh_search'){const e=$('#wh_search');if(e){e.focus();e.setSelectionRange(whQ.length,whQ.length)}}}
 
 function head(){
 
@@ -2336,6 +2335,33 @@ const varsHtml=(Array.isArray(x.variants)&&x.variants.length)
 return `<div class="r it" style="align-items:flex-start"><div class="r" style="gap:10px;justify-content:flex-start;align-items:flex-start"><div class="th">${pThumb(x)}</div><div><b>${esc(x.name)}</b><div class="m">${esc(x.cat)} · ${rp(x.price)}${x.barcode?' · barcode '+esc(x.barcode):''}</div>${varsHtml}</div></div><div style="text-align:right"><b>Stok ${esc(x.stock??0)}</b></div></div>`;
 
 }).join('')||`<div class="m" style="margin-top:8px">${ql?'Produk tidak ditemukan untuk kata kunci tersebut.':'Belum ada produk di gudang.'}</div>`)+`</div>`;
+}
+
+if(whTab==='in' || whTab==='out'){
+
+const isIn=whTab==='in';
+
+return whTabs+`<div class="cd"><b>${isIn?'Catat Stok Masuk':'Catat Stok Keluar'}</b><div style="margin-top:10px">`+
+
+`<label class="m" style="display:block;margin-bottom:4px">Pilih produk</label>`+
+
+`<select id="wh_p">${S.p.map(p=>`<option value="${p.id}">${esc(p.name)} (stok ${p.stock??0})</option>`).join('')||'<option value="">Belum ada produk</option>'}</select>`+
+
+`<input id="wh_t" type="hidden" value="${isIn?'in':'out'}">`+
+
+`<label class="m" style="display:block;margin-bottom:4px">Jumlah</label>`+
+
+`<input id="wh_q" type="number" min="1" inputmode="numeric" placeholder="Masukkan jumlah stok">`+
+
+`<label class="m" style="display:block;margin-bottom:4px">Catatan</label>`+
+
+`<input id="wh_n" placeholder="${isIn?'Mis. Restok supplier':'Mis. Barang rusak / sampel'}">`+
+
+`<button class="b" onclick="saveWarehouseMove()">Simpan ${isIn?'Stok Masuk':'Stok Keluar'}</button>`+
+
+`</div></div>`;
+
+}
 
 const histRows=[...(S.m||[])].reverse();
 
