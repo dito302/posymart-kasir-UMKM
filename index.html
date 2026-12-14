@@ -530,7 +530,12 @@ function render(){
 if(!ME){try{ME=S.u.find(x=>x.id==localStorage.getItem('posy_sess'))||null}catch(e){}}
 
 if(!ME)return gate();
-
+if(claimedCustId){
+  const activeC=C(claimedCustId);
+  if(activeC && (parseInt(activeC.takenPts,10)||0)>0){
+    claimedPts=parseInt(activeC.takenPts,10)||0;
+  }
+}
 if(!can(pg))pg='dash';
 
 $('#sb').style.display='';const u=ME;
@@ -573,19 +578,22 @@ let selVarIdx=0, selOptVal='';
 let claimedPts=0, claimedTxPts=0, claimedCustId='';
 
 function getClaimedTakenPts(c){
-  if(!c || claimedCustId !== String(c.id) || !(claimedPts > 0)) return 0;
-  return Math.max(0, parseInt(claimedPts, 10) || 0);
+  if(!c)return 0;
+  const savedTaken=Math.max(0,parseInt(c.takenPts,10)||0);
+  if(savedTaken>0)return savedTaken;
+  if(claimedCustId!==String(c.id)||!(claimedPts>0))return 0;
+  return Math.max(0,parseInt(claimedPts,10)||0);
 }
 
 function getClaimedTxPts(c){
-  if(!c || claimedCustId !== String(c.id) || !(claimedTxPts > 0)) return 0;
-  return Math.max(0, parseInt(claimedTxPts, 10) || 0);
+  if(!c||claimedCustId!==String(c.id)||!(claimedTxPts>0))return 0;
+  return Math.max(0,parseInt(claimedTxPts,10)||0);
 }
 
 function getUsedClaimedPts(c){
-  if(!c || claimedCustId !== String(c.id)) return 0;
-  const totalPts = Math.max(0, parseInt(c.pts, 10) || 0);
-  return Math.min(totalPts, getClaimedTakenPts(c) + getClaimedTxPts(c));
+  if(!c)return 0;
+  const totalPts=Math.max(0,parseInt(c.pts,10)||0);
+  return Math.min(totalPts,getClaimedTakenPts(c)+getClaimedTxPts(c));
 }
 
 function getActiveClaimedPts(c){
@@ -593,11 +601,10 @@ function getActiveClaimedPts(c){
 }
 
 function getRemainingCustPts(c){
-  if(!c) return 0;
-  const totalPts = Math.max(0, parseInt(c.pts, 10) || 0);
-  return Math.max(0, totalPts - getUsedClaimedPts(c));
+  if(!c)return 0;
+  const totalPts=Math.max(0,parseInt(c.pts,10)||0);
+  return Math.max(0,totalPts-getUsedClaimedPts(c));
 }
-
 function parseCartKey(ck){
 
 const parts=String(ck).split('|');
@@ -975,19 +982,23 @@ startCameraScan();
 }
 
 function selectCustomer(id){
-
-cust=id?String(id):'';
-
-redeem=false;
-
-custOpen=false;
-
-const found=cust?C(cust):null;
-
-custQ=found?found.name:'';
-
-render();
-
+  cust=id?String(id):'';
+  custOpen=false;
+  const found=cust?C(cust):null;
+  custQ=found?found.name:'';
+  const taken=found?(parseInt(found.takenPts,10)||0):0;
+  if(found && taken>0){
+    claimedCustId=String(found.id);
+    claimedPts=taken;
+    redeem=true;
+  }else{
+    redeem=false;
+    if(claimedCustId===String(id||'')){
+      claimedPts=0;
+      claimedCustId='';
+    }
+  }
+  render();
 }
 
 function custPickerHtml(){
@@ -1177,7 +1188,14 @@ return{id:p.id,name:info.fullName,price:info.unitPrice,qty:n};
 
 const earn=Math.floor(k.total/1e4),s={id,ts,items,...k,pay,paid:pay=='Tunai'&&cash!==''?+cash:k.total,cust:c?c.id:null,custName:c?c.name:'',note,earn};
 
-if(c){c.pts=Math.max(0,(parseInt(c.pts,10)||0)-(k.usedPts||0))+earn;c.spent+=k.total;c.visits=(c.visits||0)+1}
+if(c){
+  const usedNow=Math.max(0,parseInt(k.usedPts,10)||0);
+  c.pts=Math.max(0,(parseInt(c.pts,10)||0)-usedNow)+earn;
+  c.usedPtsTotal=(parseInt(c.usedPtsTotal,10)||0)+usedNow;
+  c.takenPts=0;
+  c.spent=(parseInt(c.spent,10)||0)+k.total;
+  c.visits=(parseInt(c.visits,10)||0)+1;
+}
 
 S.s.push(s);save();backupSaleToSheet({
 event: 'sale',
@@ -1211,8 +1229,6 @@ catatan: s.note || ''
 });
 
 claimedPts=0;claimedTxPts=0;claimedCustId='';
-cart={};cash='';note='';showN=false;redeem=false;dsc='';
-
 cart={};cash='';note='';showN=false;redeem=false;dsc='';
 
 window._n=notaText(s);
@@ -3731,29 +3747,29 @@ const b=$('#csbox');if(b)b.scrollTop=b.scrollHeight;
 }
 
 function vCust(){
-
 return `<div class="cd"><b>Daftarkan member baru</b><div style="margin-top:8px"><input id="cn" placeholder="Nama pelanggan"><input id="cp" type="tel" placeholder="No. HP / WhatsApp"><button class="b" onclick="saveC()">Daftarkan</button></div><div class="m" style="margin-top:8px">Setiap Rp10.000 belanja = 1 poin. 100 poin bisa ditukar Rp10.000. Tier: Bronze, Silver (belanja ≥ Rp500rb), Gold (≥ Rp2jt).</div></div>`+
-
 S.c.map(c=>{
-  const taken=getActiveClaimedPts(c);
-  const remPts=getRemainingCustPts(c);
-  return `<div class="cd r">
-    <div>
-      <b>${esc(c.name)}</b> <span class="tg">${tier(c)}</span>
-      <div class="m">${esc(c.phone||'-')} · ${c.visits||0} kunjungan · belanja ${rp(c.spent)}</div>
-      ${taken>0?`<div class="m" style="color:var(--pd);margin-top:2px">Poin diambil: <b>${taken} poin</b> (potongan ${rp(taken*100)}) · Sisa poin: <b>${remPts} poin</b></div>`:''}
+  const totalPts = Math.max(0, parseInt(c.pts, 10) || 0);
+  const diambil = Math.max(0, parseInt(c.takenPts, 10) || ((claimedCustId === String(c.id)) ? getClaimedTakenPts(c) : 0));
+  const ditransaksikan = Math.max(0, parseInt(c.usedPtsTotal, 10) || 0);
+  const sisaSeluruhPoin = Math.max(0, totalPts - diambil);
+  return `<div class="cd r" style="align-items:flex-start">
+    <div style="line-height:1.55">
+      <div><b>${esc(c.name)}</b> <span class="tg">${tier(c)}</span></div>
+      <div class="m">${esc(c.phone || '-')}</div>
+      <div class="m">${c.visits || 0} kunjungan</div>
+      <div class="m">Total nominal belanja : <b>${rp(c.spent || 0)}</b></div>
+      <div class="m">Poin yang diambil : <b style="color:var(--pd)">${diambil} poin</b></div>
+      <div class="m">Poin yang ditransaksikan : <b>${ditransaksikan} poin</b></div>
+      <div class="m">Sisa seluruh poin : <b>${sisaSeluruhPoin} poin</b></div>
     </div>
-    <div style="text-align:right">
-      <b>${remPts}</b>
-      <div class="m">poin</div>
-      <div class="r" style="gap:4px;margin-top:4px;justify-content:flex-end">
-        <button type="button" class="b s" style="padding:4px 8px;font-size:12px" onclick="openClaimPts(${c.id})">Ambil Poin</button>
-        <button type="button" class="b s" style="padding:4px 8px;font-size:12px" onclick="ask('c${c.id}',()=>{if(claimedCustId=='${c.id}'){claimedPts=0;claimedCustId='';}S.c=S.c.filter(y=>y.id!=${c.id});save();render()})">${armed=='c'+c.id?'Yakin?':'Hapus'}</button>
-      </div>
+    <div style="text-align:right;display:flex;flex-direction:column;align-items:flex-end;gap:6px">
+      <div><b>${sisaSeluruhPoin}</b><div class="m">poin</div></div>
+      <button type="button" class="b s" style="padding:4px 10px;font-size:12px" onclick="openClaimPts(${c.id})">Ambil Poin</button>
+      <button type="button" class="b s" style="padding:4px 10px;font-size:12px" onclick="ask('c${c.id}',()=>{if(claimedCustId=='${c.id}'){claimedPts=0;claimedTxPts=0;claimedCustId='';}S.c=S.c.filter(y=>y.id!=${c.id});save();render()})">${armed=='c'+c.id?'Yakin?':'Hapus'}</button>
     </div>
   </div>`;
 }).join('')||'<div class="m">Belum ada member.</div>';
-
 }
 function openClaimPts(id){
 const c=C(id);
@@ -3779,6 +3795,7 @@ const maxPts=Math.max(0,parseInt(c.pts,10)||0);
 const val=parseInt($('#clm_pts')?.value,10)||0;
 if(val<=0){alert('Masukkan jumlah poin minimal 1');return}
 if(val>maxPts){alert('Jumlah poin melebihi saldo poin '+c.name+' ('+maxPts+' poin)');return}
+c.takenPts=val;
 claimedCustId=String(c.id);
 claimedPts=val;
 claimedTxPts=0;
@@ -3786,6 +3803,7 @@ cust=String(c.id);
 custQ=c.name;
 custOpen=false;
 redeem=true;
+save();
 closeM();
 render();
 }
