@@ -571,6 +571,16 @@ const dl=(d,t)=>d===null?`<span class="m">${t}</span>`:`<span class="${d>=0?'up'
 
 let selVarIdx=0, selOptVal='';
 let claimedPts=0, claimedCustId='';
+  function getActiveClaimedPts(c){
+  if(!c || claimedCustId !== String(c.id) || !(claimedPts > 0)) return 0;
+  return Math.min(claimedPts, Math.max(0, parseInt(c.pts, 10) || 0));
+}
+
+function getRemainingCustPts(c){
+  if(!c) return 0;
+  const totalPts = Math.max(0, parseInt(c.pts, 10) || 0);
+  return Math.max(0, totalPts - getActiveClaimedPts(c));
+}
 function parseCartKey(ck){
 
 const parts=String(ck).split('|');
@@ -717,7 +727,7 @@ const sub=Object.entries(cart).reduce((a,[ck,n])=>a+parseCartKey(ck).unitPrice*n
 
 const dv=d?Math.round(sub*d.pct/100):0;
 
-const activeClaimPts=(redeem&&c&&claimedCustId===String(c.id)&&claimedPts>0)?Math.min(claimedPts,Math.max(0,parseInt(c.pts,10)||0)):0;
+const activeClaimPts=getActiveClaimedPts(c);
 
 const rd=activeClaimPts>0?Math.min(activeClaimPts*100,Math.max(0,sub-dv)):0;
 
@@ -3708,8 +3718,23 @@ function vCust(){
 return `<div class="cd"><b>Daftarkan member baru</b><div style="margin-top:8px"><input id="cn" placeholder="Nama pelanggan"><input id="cp" type="tel" placeholder="No. HP / WhatsApp"><button class="b" onclick="saveC()">Daftarkan</button></div><div class="m" style="margin-top:8px">Setiap Rp10.000 belanja = 1 poin. 100 poin bisa ditukar Rp10.000. Tier: Bronze, Silver (belanja ≥ Rp500rb), Gold (≥ Rp2jt).</div></div>`+
 
 S.c.map(c=>{
-const hasClaim=(claimedCustId===String(c.id)&&claimedPts>0);
-return `<div class="cd r"><div><b>${esc(c.name)}</b> <span class="tg">${tier(c)}</span>${hasClaim?` <span class="tg" style="background:var(--pr);color:#fff">Diambil ${claimedPts} poin</span>`:''}<div class="m">${esc(c.phone||'-')} · ${c.visits||0} kunjungan · belanja ${rp(c.spent)}</div></div><div style="text-align:right"><b>${c.pts}</b><div class="m">poin</div><div class="r" style="gap:4px;margin-top:4px;justify-content:flex-end"><button type="button" class="b s" style="padding:4px 8px;font-size:12px" onclick="openClaimPts(${c.id})">Ambil Poin</button><button type="button" class="b s" style="padding:4px 8px;font-size:12px" onclick="ask('c${c.id}',()=>{S.c=S.c.filter(y=>y.id!=${c.id});save();render()})">${armed=='c'+c.id?'Yakin?':'Hapus'}</button></div></div></div>`;
+  const taken=getActiveClaimedPts(c);
+  const remPts=getRemainingCustPts(c);
+  return `<div class="cd r">
+    <div>
+      <b>${esc(c.name)}</b> <span class="tg">${tier(c)}</span>
+      <div class="m">${esc(c.phone||'-')} · ${c.visits||0} kunjungan · belanja ${rp(c.spent)}</div>
+      ${taken>0?`<div class="m" style="color:var(--pd);margin-top:2px">Poin diambil: <b>${taken} poin</b> (potongan ${rp(taken*100)}) · Sisa poin: <b>${remPts} poin</b></div>`:''}
+    </div>
+    <div style="text-align:right">
+      <b>${remPts}</b>
+      <div class="m">poin</div>
+      <div class="r" style="gap:4px;margin-top:4px;justify-content:flex-end">
+        <button type="button" class="b s" style="padding:4px 8px;font-size:12px" onclick="openClaimPts(${c.id})">Ambil Poin</button>
+        <button type="button" class="b s" style="padding:4px 8px;font-size:12px" onclick="ask('c${c.id}',()=>{if(claimedCustId=='${c.id}'){claimedPts=0;claimedCustId='';}S.c=S.c.filter(y=>y.id!=${c.id});save();render()})">${armed=='c'+c.id?'Yakin?':'Hapus'}</button>
+      </div>
+    </div>
+  </div>`;
 }).join('')||'<div class="m">Belum ada member.</div>';
 
 }
