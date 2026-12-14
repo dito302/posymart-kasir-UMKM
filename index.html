@@ -2400,7 +2400,16 @@ p.variants[0].stock=Math.max(0,parseInt(p.variants[0].stock,10)||0)+qty;
 }
 
 S.m.push({ts:Date.now(),name:p.name,type:type,qty:qty,note:note||(type==='in'?'Stok masuk gudang':'Stok keluar gudang')});
-
+backupSaleToSheet({
+  tipe: 'rekap_gudang',
+  tanggal: new Date().toISOString(),
+  namaBarang: p.name,
+  jenis: type === 'in' ? 'Masuk' : 'Keluar',
+  jumlah: qty,
+  stokAkhir: p.stock || 0,
+  petugas: (ME && ME.name) || (S.u && S.u[0] && S.u[0].name) || '',
+  catatan: note || (type === 'in' ? 'Stok masuk gudang' : 'Stok keluar gudang')
+});
 save();
 
 whTab='hist';
