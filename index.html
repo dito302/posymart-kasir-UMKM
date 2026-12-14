@@ -1465,7 +1465,7 @@ return [...hdr,'-'.repeat(32),
 
 ...s.items.map(i=>i.name+'\n'+l(' '+i.qty+' x '+n(i.price),n(i.qty*i.price))),'-'.repeat(32),
 
-l('Subtotal',n(s.sub)),...(s.dv?[l('Diskon','-'+n(s.dv))]:[]),...(s.rd?[l('Tukar poin','-'+n(s.rd))]:[]),l('Pajak ('+S.cfg.tax+'%)',n(s.tx)),l('TOTAL',rp(s.total)),l('Bayar ('+s.pay+')',rp(s.paid)),...(s.paid>s.total?[l('Kembali',rp(s.paid-s.total))]:[]),......(s.note?['Catatan: '+s.note]:[]),...(s.custName?[`Poin didapat: +${s.earn||0} poin`,'Total poin: '+(s.custPts??0)+' poin']:[]),'','Terima kasih!'
+l('Subtotal',n(s.sub)),...(s.dv?[l('Diskon','-'+n(s.dv))]:[]),...(s.rd?[l('Tukar poin','-'+n(s.rd))]:[]),l('Pajak ('+S.cfg.tax+'%)',n(s.tx)),l('TOTAL',rp(s.total)),l('Bayar ('+s.pay+')',rp(s.paid)),...(s.paid>s.total?[l('Kembali',rp(s.paid-s.total))]:[]),...(s.note?['Catatan: '+s.note]:[]),...(s.custName?[`Poin didapat: +${s.earn||0} poin`,'Total poin: '+(s.custPts??0)+' poin']:[]),'','Terima kasih!'].join('\n');
 
 }
 
