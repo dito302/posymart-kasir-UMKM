@@ -1023,7 +1023,8 @@ drop.innerHTML=`<div class="r it" style="padding:8px;cursor:pointer" onclick="se
 
 function vDash(){
 
-const t0=dk(Date.now()),t1=dk(Date.now()-864e5),A=live().filter(s=>dk(s.ts)==t0),B=live().filter(s=>dk(s.ts)==t1);
+const t0=dk(Date.now()),t1=dk(Date.now()-864e5),lastClosed=(S.cfg&&S.cfg.lastClosedTs)?S.cfg.lastClosedTs:0,closedToday=lastClosed&&dk(lastClosed)===t0;
+const A=live().filter(s=>dk(s.ts)==t0&&(!closedToday||s.ts>lastClosed)),B=live().filter(s=>dk(s.ts)==t1);
 
 const sa=A.reduce((a,s)=>a+s.total,0),sb=B.reduce((a,s)=>a+s.total,0),av=A.length?sa/A.length:0,bv=B.length?sb/B.length:0;
 
@@ -1661,60 +1662,35 @@ $('#cldiff').innerHTML=diff===0?'<b class="ok">✓ Klop / Sesuai (Rp0)</b>':diff
 
 }
 
-function saveClosing(){
-
-if(clActual===''){alert('Wajib mengisi jumlah uang tunai fisik di laci kasir!');return}
-
-const sd=shiftData(),mod=+clModal||0,act=+clActual,exp=mod+sd.cashSales,diff=act-exp,nt=$('#cln').value.trim();
-
-if(diff!==0&&!nt){alert('Terdeteksi selisih kas sebesar '+rp(diff)+'. Wajib mengisi catatan/alasan selisih untuk audit anti-fraud!');return}
-
-const rec={
-
-id:S.cl.length+1,
-
-ts:Date.now(),
-
-fromTs:sd.lastTs,
-
-cashier:ME.name,
-
-role:ME.role,
-
-txCount:sd.txs.length,
-
-retCount:sd.rets.length,
-
-retTotal:sd.retTotal,
-
-discTotal:sd.discTotal,
-
-modal:mod,
-
-cashSales:sd.cashSales,
-
-nonCashSales:sd.nonCashSales,
-
-expectedCash:exp,
-
-actualCash:act,
-
-diff:diff,
-
-note:nt,
-
-sig:'CL-'+Date.now().toString(36).toUpperCase()
-
-};
-
-S.cl.push(rec);save();
-
-clModal='';clActual='';clNote='';
-
-showClosingNota(rec.id);
-
-render();
-
+function saveClosing() {
+  if (clActual === '') { alert('Wajib mengisi jumlah uang tunai fisik di laci kasir!'); return }
+  const sd = shiftData(), mod = +clModal || 0, act = +clActual, exp = mod + sd.cashSales, diff = act - exp, nt = $('#cln').value.trim();
+  if (diff !== 0 && !nt) { alert('Terdeteksi selisih kas sebesar ' + rp(diff) + '. Wajib mengisi catatan/alasan selisih untuk audit anti-fraud!'); return }
+  const rec = {
+    id: S.cl.length + 1,
+    ts: Date.now(),
+    fromTs: sd.lastTs,
+    cashier: ME.name,
+    role: ME.role,
+    txCount: sd.txs.length,
+    retCount: sd.rets.length,
+    retTotal: sd.retTotal,
+    discTotal: sd.discTotal,
+    modal: mod,
+    cashSales: sd.cashSales,
+    nonCashSales: sd.nonCashSales,
+    expectedCash: exp,
+    actualCash: act,
+    diff: diff,
+    note: nt,
+    sig: 'CL-' + Date.now().toString(36).toUpperCase()
+  };
+  S.cl.push(rec);
+  S.cfg.lastClosedTs = rec.ts; // <-- TAMBAHKAN BARIS INI
+  save();
+  clModal = ''; clActual = ''; clNote = '';
+  showClosingNota(rec.id);
+  render();
 }
 
 function closingText(r){
