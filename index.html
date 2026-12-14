@@ -461,7 +461,7 @@ const NAV=[['dash','▦','Dasbor'],['sales','🏷','Penjualan'],['closing','🔒
 
 const PAYS={'Tunai':['Tunai'],'Digital':['QRIS','GoPay','OVO','DANA','ShopeePay','LinkAja'],'Bank':['Transfer Bank','Kartu Debit','Kartu Kredit','Virtual Account'],'Lainnya':['Utang / Bon','Voucher']};
 
-let pg='dash',cart={},q='',cat='Semua',cust='',custQ='',custOpen=false,dsc='',note='',showN=false,redeem=false,pay='Tunai',cash='',per='hari',cFrom='',cTo='',pickedKey='',salesDetailKey='',pt='list',flt='all',editId=null,armed='',tempImg='',tempVars='',tempOpts='',varEnabled=false,varRows=[],whTab='list',histQ='';
+let pg='dash',cart={},q='',cat='Semua',cust='',custQ='',custOpen=false,dsc='',note='',showN=false,redeem=false,pay='Tunai',cash='',per='hari',cFrom='',cTo='',pickedKey='',salesDetailKey='',pt='list',flt='all',editId=null,armed='',tempImg='',tempVars='',tempOpts='',varEnabled=false,varRows=[],whTab='list',whQ='',histQ='';
 
 let clModal='',clActual='',clNote='',csMsgs=[{from:'bot',text:'Halo! Saya Asisten CS PosyMart. Ada yang bisa saya bantu seputar cara transaksi, scan barcode, closing kasir anti-fraud, upload foto produk, retur, atau pengaturan toko?'}];
 
@@ -2312,10 +2312,20 @@ function vWarehouse(){
 const whTabs=`<div class="tabs">${[['list','Daftar Produk Gudang'],['in','Catat Stok Masuk'],['out','Catat Stok Keluar'],['hist','Riwayat Barang']].map(([k,l])=>`<button class="tab ${whTab==k?'on':''}" onclick="whTab='${k}';render()">${l}</button>`).join('')}</div>`;
 
 if(whTab==='list'){
+const ql=(whQ||'').trim().toLowerCase();
+const filteredP=S.p.filter(x=>{
+  if(!ql)return true;
+  const inName=String(x.name||'').toLowerCase().includes(ql);
+  const inCat=String(x.cat||'').toLowerCase().includes(ql);
+  const inBar=String(x.barcode||'').toLowerCase().includes(ql);
+  const inVar=Array.isArray(x.variants)&&x.variants.some(v=>String(v.label||'').toLowerCase().includes(ql)||String(v.barcode||'').toLowerCase().includes(ql));
+  return inName||inCat||inBar||inVar;
+});
 
-return whTabs+`<div class="cd"><b>Rincian Produk di Gudang (${S.p.length})</b><div class="m" style="margin-top:4px">Semua produk yang ditambahkan otomatis terurai beserta stok dan variannya.</div>`+
+return whTabs+`<div class="cd"><b>Rincian Produk di Gudang (${filteredP.length}${ql?' dari '+S.p.length:''})</b><div class="m" style="margin-top:4px">Semua produk yang ditambahkan otomatis terurai beserta stok dan variannya.</div>`+
+`<input id="wh_search" style="margin-top:10px" placeholder="Cari nama produk, kategori, barcode, atau varian..." value="${esc(whQ)}" oninput="whQ=this.value;render()">`+
 
-(S.p.map(x=>{
+(filteredP.map(x=>{
 
 const varsHtml=(Array.isArray(x.variants)&&x.variants.length)
 
@@ -2325,35 +2335,7 @@ const varsHtml=(Array.isArray(x.variants)&&x.variants.length)
 
 return `<div class="r it" style="align-items:flex-start"><div class="r" style="gap:10px;justify-content:flex-start;align-items:flex-start"><div class="th">${pThumb(x)}</div><div><b>${esc(x.name)}</b><div class="m">${esc(x.cat)} · ${rp(x.price)}${x.barcode?' · barcode '+esc(x.barcode):''}</div>${varsHtml}</div></div><div style="text-align:right"><b>Stok ${esc(x.stock??0)}</b></div></div>`;
 
-}).join('')||'<div class="m" style="margin-top:8px">Belum ada produk di gudang.</div>')+`</div>`;
-
-}
-
-if(whTab==='in' || whTab==='out'){
-
-const isIn=whTab==='in';
-
-return whTabs+`<div class="cd"><b>${isIn?'Catat Stok Masuk':'Catat Stok Keluar'}</b><div style="margin-top:10px">
-
-<label class="m" style="display:block;margin-bottom:4px">Pilih produk</label>
-
-<select id="wh_p">${S.p.map(x=>`<option value="${x.id}">${esc(x.name)} (stok saat ini: ${x.stock??0})</option>`).join('')}</select>
-
-<input id="wh_t" type="hidden" value="${isIn?'in':'out'}">
-
-<label class="m" style="display:block;margin-bottom:4px">Jumlah stok</label>
-
-<input id="wh_q" type="number" min="1" inputmode="numeric" placeholder="Masukkan jumlah stok">
-
-<label class="m" style="display:block;margin-bottom:4px">Catatan (opsional)</label>
-
-<input id="wh_n" placeholder="${isIn?'Mis. Restock dari supplier':'Mis. Barang rusak / terpakai'}">
-
-<button class="b" onclick="saveWarehouseMove()">${isIn?'Simpan Stok Masuk':'Simpan Stok Keluar'}</button>
-
-</div></div>`;
-
-}
+}).join('')||`<div class="m" style="margin-top:8px">${ql?'Produk tidak ditemukan untuk kata kunci tersebut.':'Belum ada produk di gudang.'}</div>`)+`</div>`;
 
 const histRows=[...(S.m||[])].reverse();
 
