@@ -320,7 +320,7 @@ setTimeout(()=> sp.remove(), 1050);
 function animateMainViews(){
 
 const act=document.activeElement;
-
+if(window.skipPtsAnim){window.skipPtsAnim=false;return;}
 if(act&&(act.id==='custSearch'||act.id==='sq'||act.id==='kasirPtsInp'))return;
 
 const targets = document.querySelectorAll('.mn > *, main > *, .login-box, .auth-card, #loginBox');
@@ -338,7 +338,7 @@ el.classList.add('posy-screen-enter');
 });
 
 }
-
+window.animateMainViews = animateMainViews;
 document.addEventListener('DOMContentLoaded', animateMainViews);
 
 const wrapRender = setInterval(()=>{
@@ -608,6 +608,8 @@ function getRemainingCustPts(c){
   function setKasirClaimPts(newVal){
   const c=cust?C(cust):null;
   if(!c)return;
+  const mnEl=$('#mn');
+  const prevScroll=mnEl?mnEl.scrollTop:0;
   const maxPts=Math.max(0,parseInt(c.pts,10)||0);
   const parsed=parseInt(newVal,10);
   const clamped=Math.max(0,Math.min(maxPts,Number.isNaN(parsed)?0:parsed));
@@ -616,8 +618,26 @@ function getRemainingCustPts(c){
   claimedPts=clamped;
   claimedTxPts=0;
   redeem=clamped>0;
+  window.skipPtsAnim=true;
   save();
   render();
+  if($('#mn'))$('#mn').scrollTop=prevScroll;
+}
+  function updateKasirPtsLive(newVal){
+  const c=cust?C(cust):null;
+  if(!c)return;
+  const maxPts=Math.max(0,parseInt(c.pts,10)||0);
+  const raw=String(newVal??'').trim();
+  if(raw==='')return;
+  const parsed=parseInt(raw,10);
+  if(Number.isNaN(parsed))return;
+  const clamped=Math.max(0,Math.min(maxPts,parsed));
+  c.takenPts=clamped;
+  claimedCustId=String(c.id);
+  claimedPts=clamped;
+  claimedTxPts=0;
+  redeem=clamped>0;
+  save();
 }
 function parseCartKey(ck){
 
@@ -1110,7 +1130,7 @@ ${ids.length?ids.map(i=>{const info=parseCartKey(i),p=info.p,safeKey=esc(i).repl
 
 ${c&&(c.pts>0||getActiveClaimedPts(c)>0)?`<div style="margin:6px 0;padding:8px 10px;border:1px solid var(--br);border-radius:10px;background:var(--bg)">
 <label class="r m" style="margin-bottom:6px;cursor:pointer"><span><input type="checkbox" style="width:auto;margin:0 6px 0 0" ${redeem?'checked':''} onchange="redeem=this.checked;if(this.checked&&getActiveClaimedPts(c)===0&&c.pts>0){setKasirClaimPts(Math.min(100,c.pts));}else{render();}">Tukar poin${getActiveClaimedPts(c)>0?' ('+getActiveClaimedPts(c)+' poin diambil = '+rp(getActiveClaimedPts(c)*100)+')':' (1 poin = Rp100)'}</span><span>${k.rd?'−'+rp(k.rd):''}</span></label>
-<div class="r" style="gap:8px"><span class="m">Pakai poin (maks. ${c.pts}):</span><div class="q"><button type="button" onclick="setKasirClaimPts(getActiveClaimedPts(c)-1)">−</button><input id="kasirPtsInp" type="number" min="0" max="${c.pts}" inputmode="numeric" style="width:68px;margin:0;padding:4px 6px;text-align:center;font-size:13px" value="${getActiveClaimedPts(c)}" oninput="setKasirClaimPts(this.value)" onchange="setKasirClaimPts(this.value)"><button type="button" onclick="setKasirClaimPts(getActiveClaimedPts(c)+1)">+</button></div></div>
+<div class="r" style="gap:8px"><span class="m">Pakai poin (maks. ${c.pts}):</span><div class="q"><button type="button" onclick="setKasirClaimPts(getActiveClaimedPts(c)-1)">−</button><input id="kasirPtsInp" type="number" min="0" max="${c.pts}" inputmode="numeric" style="width:68px;margin:0;padding:4px 6px;text-align:center;font-size:13px" value="${getActiveClaimedPts(c)}" oninput="updateKasirPtsLive(this.value)" onchange="setKasirClaimPts(this.value)"><button type="button" onclick="setKasirClaimPts(getActiveClaimedPts(c)+1)">+</button></div></div>
 </div>`:''}
 
 <div class="r m"><span>Pajak (${S.cfg.tax}%)</span><span>${rp(k.tx)}</span></div>
