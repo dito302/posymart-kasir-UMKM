@@ -1779,6 +1779,17 @@ function saveClosing() {
   S.cl.push(rec);
   S.cfg.lastClosedTs = rec.ts; // <-- TAMBAHKAN BARIS INI
   save();
+  backupSaleToSheet({
+    tipe: 'closing_kasir',
+    tanggal: new Date(rec.ts).toISOString(),
+    kasir: rec.cashier || '',
+    jumlahTransaksi: rec.txCount || 0,
+    modalAwal: rec.modal || 0,
+    totalPenjualan: (rec.cashSales || 0) + (rec.nonCashSales || 0),
+    uangFisik: rec.actualCash || 0,
+    selisih: rec.diff || 0,
+    catatanClosing: rec.note || '-'
+  });
   clModal = ''; clActual = ''; clNote = '';
   showClosingNota(rec.id);
   render();
