@@ -2332,7 +2332,7 @@ const varsHtml=(Array.isArray(x.variants)&&x.variants.length)
 
 :'';
 
-return `<div class="r it" style="align-items:flex-start"><div class="r" style="gap:10px;justify-content:flex-start;align-items:flex-start"><div class="th">${pThumb(x)}</div><div><b>${esc(x.name)}</b><div class="m">${esc(x.cat)} · ${rp(x.price)}${x.barcode?' · barcode '+esc(x.barcode):''}</div>${varsHtml}</div></div><div style="text-align:right"><b>Stok ${esc(x.stock??0)}</b></div></div>`;
+return `<div class="r it" style="align-items:flex-start"><div class="r" style="gap:10px;justify-content:flex-start;align-items:flex-start"><div class="th">${pThumb(x)}</div><div><b>${esc(x.name)}</b><div class="m">${esc(x.cat)} · ${rp(x.price)}${x.barcode?' · barcode '+esc(x.barcode):''}</div>${varsHtml}</div></div><div style="text-align:right;display:flex;flex-direction:column;align-items:flex-end;gap:6px"><b>Stok ${esc(x.stock??0)}</b><div class="r" style="gap:6px"><button type="button" class="b s" style="padding:4px 9px;font-size:12px" onclick="go('products');startEditP(${x.id})">Ubah</button><button type="button" class="b s" style="padding:4px 9px;font-size:12px;color:var(--dn);border-color:var(--dn)" onclick="ask('whp${x.id}',()=>{S.p=S.p.filter(y=>y.id!=${x.id});save();render()})">${armed=='whp'+x.id?'Yakin?':'Hapus'}</button></div></div></div>`;
 
 }).join('')||`<div class="m" style="margin-top:8px">${ql?'Produk tidak ditemukan untuk kata kunci tersebut.':'Belum ada produk di gudang.'}</div>`)+`</div>`;
 }
