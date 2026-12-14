@@ -1135,9 +1135,9 @@ const info=parseCartKey(ck),p=info.p;
 p.stock=Math.max(0,(p.stock||0)-n);
 
 if(info.v){info.v.stock=Math.max(0,(info.v.stock||0)-n);}
-
+S.m.push({ts,name:info.fullName,type:'out',qty:n,note:'Penjualan #'+id});
 return{id:p.id,name:info.fullName,price:info.unitPrice,qty:n};
-
+  
 });
 
 const earn=Math.floor(k.total/1e4),s={id,ts,items,...k,pay,paid:pay=='Tunai'&&cash!==''?+cash:k.total,cust:c?c.id:null,custName:c?c.name:'',note,earn};
@@ -3710,49 +3710,43 @@ return S.s.slice(-40).reverse().map(s=>`<div class="cd r"><div><b>Pesanan #${s.i
 }
 
 function retur(id){
-
-const s=S.s.find(x=>x.id==id);s.ret=true;s.rts=Date.now();
-
-s.items.forEach(i=>{const p=P(i.id);if(p)p.stock+=i.qty;S.m.push({ts:Date.now(),name:i.name,type:'in',qty:i.qty,note:'Retur #'+id})});
-
-const c=s.cust?C(s.cust):null;if(c){c.spent=Math.max(0,c.spent-s.total);c.pts=Math.max(0,c.pts-(s.earn||0))}
-
-save();
-
-backupSaleToSheet({
-
-event: 'return',
-
-orderId: s.id,
-
-tanggal: new Date(s.rts || Date.now()).toISOString(),
-
-toko: S.cfg.store,
-
-kasir: (ME&&ME.name)||S.u[0]?.name||'',
-
-pelanggan: s.custName || 'Umum',
-
-metodeBayar: 'Retur - ' + s.pay,
-
-subtotal: -Math.abs(s.sub || 0),
-
-diskon: -Math.abs(s.dv || 0),
-
-tukarPoin: -Math.abs(s.rd || 0),
-
-pajak: -Math.abs(s.tx || 0),
-
-total: -Math.abs(s.total || 0),
-
-items: s.items.map(i => `${i.qty}x ${i.name} (${i.price})`).join(', '),
-
-catatan: 'Retur #' + s.id + (s.note ? ' - ' + s.note : '')
-
+const s=S.s.find(x=>x.id==id);if(!s||s.ret)return;
+if(!Array.isArray(S.m))S.m=[];
+s.ret=true;s.rts=Date.now();
+s.items.forEach(i=>{
+const p=P(i.id);
+if(p){
+p.stock=(parseInt(p.stock,10)||0)+(parseInt(i.qty,10)||0);
+if(Array.isArray(p.variants)&&p.variants.length){
+const m=String(i.name||'').match(/\(([^)]+)\)\s*$/);
+const vPart=m?m[1].split('·')[0].trim().toLowerCase():'';
+const hitV=vPart?p.variants.find(v=>String(v.label||'').trim().toLowerCase()===vPart):null;
+if(hitV){
+hitV.stock=(parseInt(hitV.stock,10)||0)+(parseInt(i.qty,10)||0);
+}
+}
+}
+S.m.push({ts:Date.now(),name:i.name,type:'in',qty:i.qty,note:'Retur #'+id});
 });
-
+const c=s.cust?C(s.cust):null;if(c){c.spent=Math.max(0,c.spent-s.total);c.pts=Math.max(0,c.pts-(s.earn||0))}
+save();
+backupSaleToSheet({
+event: 'return',
+orderId: s.id,
+tanggal: new Date(s.rts || Date.now()).toISOString(),
+toko: S.cfg.store,
+kasir: (ME&&ME.name)||S.u[0]?.name||'',
+pelanggan: s.custName || 'Umum',
+metodeBayar: 'Retur - ' + s.pay,
+subtotal: -Math.abs(s.sub || 0),
+diskon: -Math.abs(s.dv || 0),
+tukarPoin: -Math.abs(s.rd || 0),
+pajak: -Math.abs(s.tx || 0),
+total: -Math.abs(s.total || 0),
+items: s.items.map(i => `${i.qty}x ${i.name} (${i.price})`).join(', '),
+catatan: 'Retur #' + s.id + (s.note ? ' - ' + s.note : '')
+});
 render();
-
 }
 
 function vRet(){const L=S.s.filter(s=>s.ret).reverse();return L.map(s=>`<div class="cd r"><div><b>Retur #${s.id}</b><div class="m">${fd(s.rts||s.ts)} · ${s.items.map(i=>i.qty+'× '+esc(i.name)).join(', ')}</div></div><b class="no">${rp(s.total)}</b></div>`).join('')||'<div class="cd m">Belum ada retur. Retur dilakukan dari menu Pesanan; stok otomatis kembali.</div>'}
