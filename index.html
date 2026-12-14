@@ -546,8 +546,8 @@ const prevFocusId=document.activeElement?document.activeElement.id:'';
 $('#mn').innerHTML=head()+V[pg]();
 
 if(prevFocusId==='sq'){const e=$('#sq');if(e){e.focus();e.setSelectionRange(q.length,q.length)}}
-if(prevFocusId==='wh_search'){const e=$('#wh_search');if(e){e.focus();e.setSelectionRange(whQ.length,whQ.length)}}}
-
+if(prevFocusId==='wh_search'){const e=$('#wh_search');if(e){e.focus();e.setSelectionRange(whQ.length,whQ.length)}}
+if(prevFocusId==='hist_search'){const e=$('#hist_search');if(e){e.focus();e.setSelectionRange(histQ.length,histQ.length)}}
 function head(){
 
 const n=Object.values(cart).reduce((a,b)=>a+b,0),low=S.p.filter(p=>p.stock<=5).length;
@@ -2363,12 +2363,25 @@ return whTabs+`<div class="cd"><b>${isIn?'Catat Stok Masuk':'Catat Stok Keluar'}
 
 }
 
-const histRows=[...(S.m||[])].reverse();
+const ql=(histQ||'').trim().toLowerCase();
+const histRows=[...(S.m||[])].reverse().filter(m=>{
+  const matchType=(flt==='all'||m.type===flt);
+  const matchQ=!ql||(
+    String(m.name||'').toLowerCase().includes(ql)||
+    String(m.note||'').toLowerCase().includes(ql)
+  );
+  return matchType&&matchQ;
+});
+const filterBtns=[
+  ['all','Semua'],
+  ['in','Masuk'],
+  ['out','Keluar']
+];
 
-return whTabs+`<div class="cd"><b>Riwayat Barang</b><div class="m" style="margin-top:4px">Tanggal, waktu, nama produk, dan pergerakan stok.</div>`+
-
-(histRows.map(m=>`<div class="r it"><div><b>${esc(m.name)}</b><div class="m">${esc(fd(m.ts))} · ${esc(m.note||'-')}</div></div><div style="text-align:right"><b class="${m.type=='in'?'ok':'no'}">${m.type=='in'?'+':'−'}${esc(m.qty)}</b><div class="m">${m.type=='in'?'Stok masuk':'Stok keluar'}</div></div></div>`).join('')||'<div class="m" style="margin-top:8px">Belum ada riwayat barang.</div>')+`</div>`;
-
+return whTabs+`<div class="cd"><b>Riwayat Barang</b><div class="m" style="margin-top:4px">Cari produk lalu pilih filter Masuk, Keluar, atau Semua.</div>`+
+`<div class="tabs" style="margin-top:10px;margin-bottom:8px">${filterBtns.map(([k,l])=>`<button type="button" class="tab ${flt===k?'on':''}" onclick="flt='${k}';filterHistList();render()">${l}</button>`).join('')}</div>`+
+`<input id="hist_search" style="margin-bottom:8px" placeholder="Cari nama produk atau catatan..." value="${esc(histQ)}" oninput="filterHistList()">`+
+`<div id="hist_list_box">${renderHistRows(histRows)}</div>`+`</div>`;
 }
 
 function saveM(){
