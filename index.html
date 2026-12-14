@@ -785,7 +785,8 @@ const sub=Object.entries(cart).reduce((a,[ck,n])=>a+parseCartKey(ck).unitPrice*n
 
 const dv=d?Math.round(sub*d.pct/100):0;
 
-const activeClaimPts=getActiveClaimedPts(c);
+const canUseClaimed = !!(c && redeem && claimedCustId === String(c.id) && getClaimedTakenPts(c) > 0);
+const activeClaimPts = canUseClaimed ? getClaimedTakenPts(c) : 0;
 
 const rd=activeClaimPts>0?Math.min(activeClaimPts*100,Math.max(0,sub-dv)):0;
 
@@ -1128,9 +1129,8 @@ ${ids.length?ids.map(i=>{const info=parseCartKey(i),p=info.p,safeKey=esc(i).repl
 
 <div class="r" style="margin:6px 0"><select style="margin:0;width:60%" onchange="dsc=this.value;render()"><option value="">Tanpa diskon</option>${S.d.map(x=>`<option value="${x.id}" ${dsc==x.id?'selected':''}>${esc(x.name)} (${x.pct}%)</option>`).join('')}</select><span class="m">${k.dv?'−'+rp(k.dv):''}</span></div>
 
-${c&&(c.pts>0||getActiveClaimedPts(c)>0)?`<div style="margin:6px 0;padding:8px 10px;border:1px solid var(--br);border-radius:10px;background:var(--bg)">
-<label class="r m" style="margin-bottom:6px;cursor:pointer"><span><input type="checkbox" style="width:auto;margin:0 6px 0 0" ${redeem?'checked':''} onchange="redeem=this.checked;if(this.checked&&getActiveClaimedPts(c)===0&&c.pts>0){setKasirClaimPts(Math.min(100,c.pts));}else{render();}">Tukar poin${getActiveClaimedPts(c)>0?' ('+getActiveClaimedPts(c)+' poin diambil = '+rp(getActiveClaimedPts(c)*100)+')':' (1 poin = Rp100)'}</span><span>${k.rd?'−'+rp(k.rd):''}</span></label>
-<div class="r" style="gap:8px"><span class="m">Pakai poin (maks. ${c.pts}):</span><div class="q"><button type="button" onclick="setKasirClaimPts(getActiveClaimedPts(c)-1)">−</button><input id="kasirPtsInp" type="number" min="0" max="${c.pts}" inputmode="numeric" style="width:68px;margin:0;padding:4px 6px;text-align:center;font-size:13px" value="${getActiveClaimedPts(c)}" oninput="updateKasirPtsLive(this.value)" onchange="setKasirClaimPts(this.value)"><button type="button" onclick="setKasirClaimPts(getActiveClaimedPts(c)+1)">+</button></div></div>
+${c&&getClaimedTakenPts(c)>0?`<div style="margin:6px 0;padding:8px 10px;border:1px solid var(--br);border-radius:10px;background:var(--bg)">
+<label class="r m" style="margin-bottom:6px;cursor:pointer"><span><input type="checkbox" style="width:auto;margin:0 6px 0 0" ${redeem?'checked':''} onchange="redeem=this.checked;render()">Pakai poin yang sudah diambil (${getClaimedTakenPts(c)} poin = ${rp(getClaimedTakenPts(c)*100)})</span><span>${k.rd?'−'+rp(k.rd):''}</span></label>
 </div>`:''}
 
 <div class="r m"><span>Pajak (${S.cfg.tax}%)</span><span>${rp(k.tx)}</span></div>
