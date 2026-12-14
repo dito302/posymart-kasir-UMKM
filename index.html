@@ -570,17 +570,34 @@ const pc=(a,b)=>b?(a-b)/b*100:null;
 const dl=(d,t)=>d===null?`<span class="m">${t}</span>`:`<span class="${d>=0?'up':'dn'}">${d>=0?'▲':'▼'} ${Math.abs(d).toFixed(1)}% dari kemarin</span>`;
 
 let selVarIdx=0, selOptVal='';
-let claimedPts=0, claimedCustId='';
-  function getActiveClaimedPts(c){
+let claimedPts=0, claimedTxPts=0, claimedCustId='';
+
+function getClaimedTakenPts(c){
   if(!c || claimedCustId !== String(c.id) || !(claimedPts > 0)) return 0;
-  return Math.min(claimedPts, Math.max(0, parseInt(c.pts, 10) || 0));
+  return Math.max(0, parseInt(claimedPts, 10) || 0);
+}
+
+function getClaimedTxPts(c){
+  if(!c || claimedCustId !== String(c.id) || !(claimedTxPts > 0)) return 0;
+  return Math.max(0, parseInt(claimedTxPts, 10) || 0);
+}
+
+function getUsedClaimedPts(c){
+  if(!c || claimedCustId !== String(c.id)) return 0;
+  const totalPts = Math.max(0, parseInt(c.pts, 10) || 0);
+  return Math.min(totalPts, getClaimedTakenPts(c) + getClaimedTxPts(c));
+}
+
+function getActiveClaimedPts(c){
+  return getUsedClaimedPts(c);
 }
 
 function getRemainingCustPts(c){
   if(!c) return 0;
   const totalPts = Math.max(0, parseInt(c.pts, 10) || 0);
-  return Math.max(0, totalPts - getActiveClaimedPts(c));
+  return Math.max(0, totalPts - getUsedClaimedPts(c));
 }
+
 function parseCartKey(ck){
 
 const parts=String(ck).split('|');
@@ -1066,7 +1083,7 @@ ${ids.length?ids.map(i=>{const info=parseCartKey(i),p=info.p,safeKey=esc(i).repl
 
 <div class="r" style="margin:6px 0"><select style="margin:0;width:60%" onchange="dsc=this.value;render()"><option value="">Tanpa diskon</option>${S.d.map(x=>`<option value="${x.id}" ${dsc==x.id?'selected':''}>${esc(x.name)} (${x.pct}%)</option>`).join('')}</select><span class="m">${k.dv?'−'+rp(k.dv):''}</span></div>
 
-${c&&c.pts>=100?`<label class="r m" style="margin-bottom:6px"><span><input type="checkbox" style="width:auto;margin:0 6px 0 0" ${redeem?'checked':''} onchange="redeem=this.checked;render()">Tukar poin (100 poin = Rp10.000)</span><span>${k.rd?'−'+rp(k.rd):''}</span></label>`:''}
+${c&&(getActiveClaimedPts(c)>0||c.pts>=100)?`<label class="r m" style="margin-bottom:6px"><span><input type="checkbox" style="width:auto;margin:0 6px 0 0" ${redeem?'checked':''} onchange="redeem=this.checked;render()">Tukar poin${getActiveClaimedPts(c)>0?' ('+getActiveClaimedPts(c)+' poin diambil = '+rp(getActiveClaimedPts(c)*100)+')':' (100 poin = Rp10.000)'}</span><span>${k.rd?'−'+rp(k.rd):''}</span></label>`:''}
 
 <div class="r m"><span>Pajak (${S.cfg.tax}%)</span><span>${rp(k.tx)}</span></div>
 
@@ -1193,7 +1210,7 @@ catatan: s.note || ''
 
 });
 
-claimedPts=0;claimedCustId='';
+claimedPts=0;claimedTxPts=0;claimedCustId='';
 cart={};cash='';note='';showN=false;redeem=false;dsc='';
 
 cart={};cash='';note='';showN=false;redeem=false;dsc='';
@@ -3743,15 +3760,34 @@ const c=C(id);
 if(!c)return;
 const maxPts=Math.max(0,parseInt(c.pts,10)||0);
 if(maxPts<=0){alert('Pelanggan ini belum memiliki poin untuk diambil.');return}
-const defPts=(claimedCustId===String(c.id)&&claimedPts>0&&claimedPts<=maxPts)?claimedPts:Math.min(100,maxPts);
+const curTaken=(claimedCustId===String(c.id))?getClaimedTakenPts(c):0;
+const defPts=(curTaken>0&&curTaken<=maxPts)?curTaken:Math.min(100,maxPts);
 modal(
 `<b>Ambil Poin — ${esc(c.name)}</b>`+
 `<div class="m" style="margin-top:4px">Status: <b>${tier(c)}</b> · Saldo poin saat ini: <b>${maxPts} poin</b> (100 poin = Rp10.000)</div>`+
 `<div style="margin-top:10px"><label class="m" style="display:block;margin-bottom:4px">Jumlah poin yang ingin diambil (1 – ${maxPts})</label>`+
 `<input id="clm_pts" type="number" min="1" max="${maxPts}" inputmode="numeric" value="${defPts}" oninput="const v=Math.max(0,Math.min(${maxPts},parseInt(this.value,10)||0));$('#clm_val').textContent=rp(v*100)">`+
-`<div class="r m" style="padding:8px 10px;background:var(--bg);border-radius:9px;margin-top:4px"><span>Nilai potongan di Dashboard</span><b id="clm_val" class="ok">${rp(defPts*100)}</b></div></div>`+
-`<div class="r" style="margin-top:12px"><button type="button" class="b g" onclick="closeM()">Batal</button><button type="button" class="b" onclick="confirmClaimPts(${c.id})">Pakai di Dashboard</button></div>`
+`<div class="r m" style="padding:8px 10px;background:var(--bg);border-radius:9px;margin-top:4px"><span>Estimasi nilai potongan</span><b id="clm_val" class="ok">${rp(defPts*100)}</b></div></div>`+
+`<div class="r" style="margin-top:12px"><button type="button" class="b g" onclick="closeM()">Batal</button><button type="button" class="b" onclick="saveClaimPts(${c.id})">Save</button></div>`
 );
+}
+
+function saveClaimPts(id){
+const c=C(id);
+if(!c)return;
+const maxPts=Math.max(0,parseInt(c.pts,10)||0);
+const val=parseInt($('#clm_pts')?.value,10)||0;
+if(val<=0){alert('Masukkan jumlah poin minimal 1');return}
+if(val>maxPts){alert('Jumlah poin melebihi saldo poin '+c.name+' ('+maxPts+' poin)');return}
+claimedCustId=String(c.id);
+claimedPts=val;
+claimedTxPts=0;
+cust=String(c.id);
+custQ=c.name;
+custOpen=false;
+redeem=true;
+closeM();
+render();
 }
 
 function confirmClaimPts(id){
