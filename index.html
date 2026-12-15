@@ -3837,7 +3837,7 @@ S.c.map(c=>{
     <div style="text-align:right;display:flex;flex-direction:column;align-items:flex-end;gap:6px">
       <div><b>${sisaSeluruhPoin}</b><div class="m">poin</div></div>
       <button type="button" class="b s" style="padding:4px 10px;font-size:12px" onclick="openClaimPts(${c.id})">Ambil Poin</button>
-      <button type="button" class="b s" style="padding:4px 10px;font-size:12px" onclick="ask('c${c.id}',()=>{if(claimedCustId=='${c.id}'){claimedPts=0;claimedTxPts=0;claimedCustId='';}S.c=S.c.filter(y=>y.id!=${c.id});save();render()})">${armed=='c'+c.id?'Yakin?':'Hapus'}</button>
+      <button type="button" class="b s" style="padding:4px 10px;font-size:12px" onclick="ask('c${c.id}',()=>deleteCust(${c.id}))">${armed=='c'+c.id?'Yakin?':'Hapus'}</button>
     </div>
   </div>`;
 }).join('')||'<div class="m">Belum ada member.</div>';
@@ -3875,6 +3875,20 @@ custQ=c.name;
 custOpen=false;
 redeem=true;
 save();
+backupSaleToSheet({
+  tipe: 'backup_pelanggan',
+  aksi: 'ambil_poin',
+  tanggal: new Date().toISOString(),
+  idPelanggan: c.id,
+  nama: c.name,
+  noHp: c.phone || '',
+  tier: tier(c),
+  totalBelanja: c.spent || 0,
+  kunjungan: c.visits || 0,
+  poinDiambil: c.takenPts || 0,
+  poinDitransaksikan: c.usedPtsTotal || 0,
+  sisaPoin: Math.max(0, (parseInt(c.pts, 10) || 0) - (parseInt(c.takenPts, 10) || 0))
+});
 closeM();
 render();
 }
@@ -3896,6 +3910,30 @@ closeM();
 pg='dash';
 render();
 $('#mn').scrollTop=0;
+}
+  
+function deleteCust(id){
+const target=C(id);
+if(claimedCustId==String(id)){claimedPts=0;claimedTxPts=0;claimedCustId='';}
+S.c=S.c.filter(y=>y.id!=id);
+save();
+if(target){
+backupSaleToSheet({
+tipe:'backup_pelanggan',
+aksi:'hapus_pelanggan',
+tanggal:new Date().toISOString(),
+idPelanggan:target.id,
+nama:target.name,
+noHp:target.phone||'',
+tier:tier(target),
+totalBelanja:target.spent||0,
+kunjungan:target.visits||0,
+poinDiambil:target.takenPts||0,
+poinDitransaksikan:target.usedPtsTotal||0,
+sisaPoin:0
+});
+}
+render();
 }
 function saveC(){const n=$('#cn').value.trim();if(!n){alert('Isi nama');return}const baru={id:Date.now(),name:n,phone:$('#cp').value.trim(),pts:0,spent:0,visits:0,ts:Date.now()};S.c.push(baru);save();backupSaleToSheet({tipe:'backup_pelanggan',tanggal:new Date().toISOString(),idPelanggan:baru.id,nama:baru.name,noHp:baru.phone||'',totalBelanja:baru.spent||0,kunjungan:baru.visits||0,sisaPoin:baru.pts||0});render()}
 
