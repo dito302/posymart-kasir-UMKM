@@ -530,12 +530,14 @@ function render(){
 if(!ME){try{ME=S.u.find(x=>x.id==localStorage.getItem('posy_sess'))||null}catch(e){}}
 
 if(!ME)return gate();
+
 if(claimedCustId){
   const activeC=C(claimedCustId);
   if(activeC && (parseInt(activeC.takenPts,10)||0)>0){
     claimedPts=parseInt(activeC.takenPts,10)||0;
   }
 }
+
 if(!can(pg))pg='dash';
 
 $('#sb').style.display='';const u=ME;
@@ -2363,8 +2365,9 @@ if(finalStock>0){
   });
 }
 
-save();render();
+}
 
+save();render();
 }
 
 function saveWarehouseMove(){
