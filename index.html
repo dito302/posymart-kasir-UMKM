@@ -3897,7 +3897,7 @@ pg='dash';
 render();
 $('#mn').scrollTop=0;
 }
-function saveC(){const n=$('#cn').value.trim();if(!n){alert('Isi nama');return}S.c.push({id:Date.now(),name:n,phone:$('#cp').value.trim(),pts:0,spent:0,visits:0,ts:Date.now()});save();render()}
+function saveC(){const n=$('#cn').value.trim();if(!n){alert('Isi nama');return}const baru={id:Date.now(),name:n,phone:$('#cp').value.trim(),pts:0,spent:0,visits:0,ts:Date.now()};S.c.push(baru);save();backupSaleToSheet({tipe:'backup_pelanggan',tanggal:new Date().toISOString(),idPelanggan:baru.id,nama:baru.name,noHp:baru.phone||'',totalBelanja:baru.spent||0,kunjungan:baru.visits||0,sisaPoin:baru.pts||0});render()}
 
 function vOrd(){
 
