@@ -1235,6 +1235,20 @@ if(c){
   c.spent=(parseInt(c.spent,10)||0)+k.total;
   c.visits=(parseInt(c.visits,10)||0)+1;
   s.custPts=c.pts;
+  backupSaleToSheet({
+  tipe: 'backup_pelanggan',
+  aksi: 'transaksi_poin',
+  tanggal: new Date(s.ts).toISOString(),
+  idPelanggan: c.id,
+  nama: c.name,
+  noHp: c.phone || '',
+  tier: tier(c),
+  totalBelanja: c.spent || 0,
+  kunjungan: c.visits || 0,
+  poinDiambil: 0,
+  poinDitransaksikan: c.usedPtsTotal || 0,
+  sisaPoin: c.pts || 0
+});
 }
 
 S.s.push(s);save();backupSaleToSheet({
@@ -3935,7 +3949,7 @@ sisaPoin:0
 }
 render();
 }
-function saveC(){const n=$('#cn').value.trim();if(!n){alert('Isi nama');return}const baru={id:Date.now(),name:n,phone:$('#cp').value.trim(),pts:0,spent:0,visits:0,ts:Date.now()};S.c.push(baru);save();backupSaleToSheet({tipe:'backup_pelanggan',tanggal:new Date().toISOString(),idPelanggan:baru.id,nama:baru.name,noHp:baru.phone||'',totalBelanja:baru.spent||0,kunjungan:baru.visits||0,sisaPoin:baru.pts||0});render()}
+function saveC(){const n=$('#cn').value.trim();if(!n){alert('Isi nama');return}const baru={id:Date.now(),name:n,phone:$('#cp').value.trim(),pts:0,spent:0,visits:0,ts:Date.now()};S.c.push(baru);save();backupSaleToSheet({tipe:'backup_pelanggan',aksi:'daftar_baru',tanggal:new Date().toISOString(),idPelanggan:baru.id,nama:baru.name,noHp:baru.phone||'',tier:tier(baru),totalBelanja:baru.spent||0,kunjungan:baru.visits||0,poinDiambil:0,poinDitransaksikan:0,sisaPoin:baru.pts||0});render()}
 
 function vOrd(){
 
