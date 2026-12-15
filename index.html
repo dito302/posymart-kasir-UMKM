@@ -2349,8 +2349,18 @@ S.p.push({id,name:n,price:finalPrice,cat:ct,emoji:em,barcode:bc,img:tempImg||'',
 
 resetProdFormState();
 
-if(finalStock>0)S.m.push({ts:Date.now(),name:n,type:'in',qty:finalStock,note:'Stok awal'});
-
+if(finalStock>0){
+  S.m.push({ts:Date.now(),name:n,type:'in',qty:finalStock,note:'Stok awal'});
+  backupSaleToSheet({
+    tipe: 'rekap_gudang',
+    tanggal: new Date().toISOString(),
+    namaBarang: n,
+    jenis: 'Masuk',
+    jumlah: finalStock,
+    stokAkhir: finalStock,
+    petugas: (ME && ME.name) || (S.u && S.u[0] && S.u[0].name) || '',
+    catatan: 'Stok awal (upload produk)'
+  });
 }
 
 save();render();
