@@ -387,7 +387,12 @@ if(S&&!S.spBackup)S.spBackup=null;
 
 const save=()=>{try{localStorage.setItem('posy2',JSON.stringify(S))}catch(e){alert('Penyimpanan penuh! Gunakan ukuran gambar lebih kecil.')}};
 
-const SHEET_URL = 'https://script.google.com/macros/s/AKfycbxrPfjDvL1azIdWOZriceUmIFaEcDaxWbB9dJ11eZKtNOoxF6ZC_Ab2bbnSp83A4QIu/exec';
+const DEFAULT_SHEET_URL = 'https://script.google.com/macros/s/AKfycbxrPfjDvL1azIdWOZriceUmIFaEcDaxWbB9dJ11eZKtNOoxF6ZC_Ab2bbnSp83A4QIu/exec';
+
+function getActiveSheetUrl(){
+  const customUrl = (S && S.cfg && typeof S.cfg.sheetUrl === 'string') ? S.cfg.sheetUrl.trim() : '';
+  return customUrl || DEFAULT_SHEET_URL;
+}
 
 const sheetQueueKey = 'posy2_sheet_q';
 
@@ -396,45 +401,31 @@ let sheetQ = [];
 try{sheetQ = JSON.parse(localStorage.getItem(sheetQueueKey) || '[]')}catch(e){}
 
 function flushSheetQueue(){
+  const targetUrl = getActiveSheetUrl();
+  if(!targetUrl || !sheetQ.length || !navigator.onLine) return;
 
-if(!SHEET_URL || !sheetQ.length || !navigator.onLine) return;
+  const batch = [...sheetQ];
+  sheetQ = [];
+  localStorage.setItem(sheetQueueKey, JSON.stringify(sheetQ));
 
-const batch = [...sheetQ];
-
-sheetQ = [];
-
-localStorage.setItem(sheetQueueKey, JSON.stringify(sheetQ));
-
-fetch(SHEET_URL, {
-
-method: 'POST',
-
-mode: 'no-cors',
-
-headers: {'Content-Type': 'text/plain;charset=utf-8'},
-
-body: JSON.stringify(batch)
-
-}).catch(()=>{
-
-sheetQ = [...batch, ...sheetQ];
-
-localStorage.setItem(sheetQueueKey, JSON.stringify(sheetQ));
-
-});
-
+  fetch(targetUrl, {
+    method: 'POST',
+    mode: 'no-cors',
+    headers: {'Content-Type': 'text/plain;charset=utf-8'},
+    body: JSON.stringify(batch)
+  }).catch(()=>{
+    sheetQ = [...batch, ...sheetQ];
+    localStorage.setItem(sheetQueueKey, JSON.stringify(sheetQ));
+  });
 }
 
 function backupSaleToSheet(payload){
+  const targetUrl = getActiveSheetUrl();
+  if(!targetUrl) return;
 
-if(!SHEET_URL) return;
-
-sheetQ.push(payload);
-
-localStorage.setItem(sheetQueueKey, JSON.stringify(sheetQ));
-
-flushSheetQueue();
-
+  sheetQ.push(payload);
+  localStorage.setItem(sheetQueueKey, JSON.stringify(sheetQ));
+  flushSheetQueue();
 }
 
 window.addEventListener('online', flushSheetQueue);
@@ -4288,7 +4279,7 @@ S.cfg.addr=($('#sa')?.value||'').trim();
 S.cfg.phone=($('#sph')?.value||'').trim();
 
 S.cfg.tax=+($('#sx')?.value)||0;
-
+S.cfg.sheetUrl = ($('#ssheet')?.value || '').trim();
 if(setLogoTmp!==null){S.cfg.logo=setLogoTmp;setLogoTmp=null;}
 
 const pickedHex=cpHsv?cpHsv.hex:($('#cphex')?.value||'#3FB1A7');
@@ -4336,7 +4327,10 @@ return `<div class="cd"><b>Identitas & Profil Toko</b><div style="margin-top:10p
 <label class="m" style="display:block;margin-bottom:4px">Pajak Penjualan (%)</label>
 
 <input id="sx" type="number" min="0" placeholder="0" value="${S.cfg.tax||0}">
+<label class="m" style="display:block;margin-bottom:4px">URL Webhook Google Spreadsheet (Opsional)</label>
 
+<input id="ssheet" type="url" placeholder="https://script.google.com/macros/s/.../exec (kosongkan untuk pakai default)" value="${esc(S.cfg.sheetUrl||'')}">
+<div class="m" style="margin:-4px 0 8px;font-size:11px">Isi dengan URL Web App Google Apps Script milik toko ini. Jika dikosongkan, data otomatis dikirim ke Spreadsheet utama (default).</div>
 </div></div>
 
 <div class="cd"><b>5. Warna Tampilan Aplikasi</b><div class="m" style="margin-top:4px">Pilih warna putih (#FFFFFF) atau warna kustom lalu klik Simpan untuk mengubah warna seluruh aplikasi.</div>
