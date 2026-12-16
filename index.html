@@ -473,6 +473,67 @@ const tier=c=>c.spent>=2e6?'Gold':c.spent>=5e5?'Silver':'Bronze';
 
 function menu(o){$('#sb').classList.toggle('open',o);$('#ov').classList.toggle('open',o)}
 
+  const PERM_DEFS = [
+  { key: 'dash.view', label: 'Dasbor & Kasir', group: 'Dasbor' },
+  { key: 'dash.pay', label: 'Proses pembayaran (Checkout)', group: 'Dasbor' },
+  { key: 'sales.view', label: 'Lihat rekap & detail penjualan', group: 'Penjualan' },
+  { key: 'closing.do', label: 'Melakukan closing shift kasir', group: 'Closing Kasir' },
+  { key: 'products.edit', label: 'Tambah / ubah produk & varian', group: 'Produk' },
+  { key: 'warehouse.view', label: 'Lihat stok & riwayat gudang', group: 'Gudang' },
+  { key: 'warehouse.move', label: 'Catat stok masuk / keluar', group: 'Gudang' },
+  { key: 'suppliers.view', label: 'Lihat supplier & pembelian', group: 'Supplier' },
+  { key: 'suppliers.edit', label: 'Tambah/edit supplier & catat beli', group: 'Supplier' },
+  { key: 'suppliers.pay', label: 'Lunasi hutang supplier', group: 'Supplier' },
+  { key: 'customers.view', label: 'Lihat daftar member', group: 'Pelanggan' },
+  { key: 'customers.edit', label: 'Daftar member / ambil & hapus poin', group: 'Pelanggan' },
+  { key: 'orders.view', label: 'Lihat pesanan & cetak nota', group: 'Pesanan' },
+  { key: 'orders.return', label: 'Proses retur pesanan', group: 'Pesanan' },
+  { key: 'reports.view', label: 'Lihat laporan & analisis omzet', group: 'Laporan' },
+  { key: 'returns.view', label: 'Lihat daftar retur', group: 'Retur' },
+  { key: 'discounts.edit', label: 'Buat & hapus diskon', group: 'Diskon' },
+  { key: 'users.manage', label: 'Kelola akun & hak akses kasir', group: 'Pengguna' },
+  { key: 'settings.edit', label: 'Ubah pengaturan & data toko', group: 'Pengaturan' }
+];
+
+const DEFAULT_KASIR_PERMS = {
+  'dash.view': true,
+  'dash.pay': true,
+  'sales.view': false,
+  'closing.do': true,
+  'products.edit': false,
+  'warehouse.view': true,
+  'warehouse.move': false,
+  'suppliers.view': false,
+  'suppliers.edit': false,
+  'suppliers.pay': false,
+  'customers.view': true,
+  'customers.edit': false,
+  'orders.view': true,
+  'orders.return': false,
+  'reports.view': false,
+  'returns.view': false,
+  'discounts.edit': false,
+  'users.manage': false,
+  'settings.edit': false
+};
+
+function allPerms(val = true) {
+  const o = {};
+  PERM_DEFS.forEach(d => { o[d.key] = !!val; });
+  return o;
+}
+
+function getUserPerms(u) {
+  if (!u) return allPerms(false);
+  if (u.role === 'Admin' || u.role === 'Manajer') return allPerms(true);
+  return { ...DEFAULT_KASIR_PERMS, ...(u.perms || {}) };
+}
+
+function hasPerm(key) {
+  if (!ME) return false;
+  if (ME.role === 'Admin' || ME.role === 'Manajer') return true;
+  return !!getUserPerms(ME)[key];
+}
 let ME=null,pwId=0;
 
 const can=p=>ME&&(ME.role=='Admin'||(ME.role=='Manajer'&&!['users','settings'].includes(p))||(ME.role=='Kasir'&&['dash','closing','warehouse','customers','orders'].includes(p)));
@@ -517,7 +578,15 @@ function start(u){ME=u;try{localStorage.setItem('posy_sess',u.id)}catch(e){}pg='
 
 function logout(){ME=null;try{localStorage.removeItem('posy_sess')}catch(e){}cart={};render()}
 
-async function addU(){const n=$('#un').value.trim(),p=$('#up').value;if(!n||p.length<4){alert('Isi nama dan password (min. 4 karakter)');return}S.u.push({id:Date.now(),name:n,role:$('#ur').value,h:await hs(p)});save();render()}
+async function addU() {
+  const n = $('#un').value.trim(), p = $('#up').value;
+  if (!n || p.length < 4) { alert('Isi nama dan password (min. 4 karakter)'); return }
+  const role = $('#ur').value;
+  const perms = (role === 'Kasir') ? { ...DEFAULT_KASIR_PERMS } : allPerms(true);
+  S.u.push({ id: Date.now(), name: n, role, perms, h: await hs(p) });
+  save();
+  render();
+}
 
 async function setPw(id){const p=$('#np').value;if(p.length<4){alert('Minimal 4 karakter');return}S.u.find(x=>x.id==id).h=await hs(p);pwId=0;save();render()}
 
@@ -4014,12 +4083,56 @@ S.d.map(d=>`<div class="cd r"><div><b>${esc(d.name)}</b><div class="m">${d.pct}%
 
 }
 
-function vUser(){
+let editPermUserId = null;
 
-return `<div class="cd"><b>Tambah pengguna</b><div style="margin-top:8px"><input id="un" placeholder="Nama"><input id="up" type="password" placeholder="Password (min. 4 karakter)"><select id="ur"><option>Kasir</option><option>Admin</option><option>Manajer</option></select><button class="b" onclick="addU()">Tambah</button></div></div>`+
+function toggleUserPerm(uid, key, checked) {
+  const u = (S.u || []).find(x => x.id == uid);
+  if (!u || u.role === 'Admin' || u.role === 'Manajer') return;
+  const next = getUserPerms(u);
+  next[key] = !!checked;
+  u.perms = next;
+  save();
+}
 
-S.u.map((u,i)=>`<div class="cd r"><div class="r" style="gap:10px"><div class="av" style="background:var(--pr);color:#fff">${esc(u.name[0])}</div><div><b>${esc(u.name)}</b><div class="m">${esc(u.role)}${u.h?'':' · belum ada password'}</div>${pwId==u.id?`<input id="np" type="password" placeholder="Password baru" style="margin:6px 0 0"><button class="b s" style="margin-top:4px" onclick="setPw(${u.id})">Simpan</button>`:`<button class="b s" style="margin-top:4px" onclick="pwId=${u.id};render()">Atur password</button>`}</div></div>${i?`<button class="b s" onclick="ask('u${u.id}',()=>{S.u=S.u.filter(y=>y.id!=${u.id});save();render()})">${armed=='u'+u.id?'Yakin?':'Hapus'}</button>`:''}</div>`).join('');
+function resetUserPermsDefault(uid) {
+  const u = (S.u || []).find(x => x.id == uid);
+  if (!u || u.role === 'Admin' || u.role === 'Manajer') return;
+  u.perms = { ...DEFAULT_KASIR_PERMS };
+  save();
+  render();
+}
 
+function renderPermEditor(u) {
+  const perms = getUserPerms(u);
+  if (u.role === 'Admin' || u.role === 'Manajer') {
+    return `<div class="m" style="margin-top:8px;padding:8px 10px;border-radius:8px;background:var(--bg)">Akun <b>${esc(u.role)}</b> memiliki akses penuh ke semua fitur.</div>`;
+  }
+  const groups = [...new Set(PERM_DEFS.map(d => d.group))];
+  return `<div style="margin-top:10px;padding:10px;border:1px solid var(--br);border-radius:10px;background:var(--bg)">
+    <div class="r" style="margin-bottom:8px">
+      <b style="font-size:12px">Hak Akses — ${esc(u.name)}</b>
+      <button type="button" class="b s" style="padding:3px 8px;font-size:11px" onclick="resetUserPermsDefault(${u.id})">Reset Default</button>
+    </div>
+    ${groups.map(g => {
+      const items = PERM_DEFS.filter(d => d.group === g);
+      return `<div style="margin-bottom:8px">
+        <div class="m" style="font-weight:700;margin-bottom:4px">${esc(g)}</div>
+        ${items.map(d => `<label class="r m" style="justify-content:flex-start;gap:8px;margin-bottom:4px;cursor:pointer">
+          <input type="checkbox" style="width:auto;margin:0" ${perms[d.key] ? 'checked' : ''} onchange="toggleUserPerm(${u.id},'${d.key}',this.checked)">
+          <span>${esc(d.label)}</span>
+        </label>`).join('')}
+      </div>`;
+    }).join('')}
+    <button type="button" class="b s" style="margin-top:4px" onclick="editPermUserId=null;render()">Selesai</button>
+  </div>`;
+}
+
+function vUser() {
+  return `<div class="cd"><b>Tambah pengguna</b><div style="margin-top:8px"><input id="un" placeholder="Nama"><input id="up" type="password" placeholder="Password (min. 4 karakter)"><select id="ur"><option>Kasir</option><option>Admin</option><option>Manajer</option></select><button class="b" onclick="addU()">Tambah</button></div></div>` +
+  S.u.map((u, i) => {
+    const activeCnt = Object.values(getUserPerms(u)).filter(Boolean).length;
+    return `<div class="cd"><div class="r" style="align-items:flex-start"><div class="r" style="gap:10px;align-items:flex-start"><div class="av" style="background:var(--pr);color:#fff">${esc(u.name[0])}</div><div><b>${esc(u.name)}</b><div class="m">${esc(u.role)}${u.h ? '' : ' · belum ada password'}${u.role === 'Kasir' ? ` · ${activeCnt}/${PERM_DEFS.length} izin aktif` : ' · akses penuh'}</div><div class="r" style="gap:6px;margin-top:6px;justify-content:flex-start;flex-wrap:wrap"><button type="button" class="b s" onclick="pwId=${pwId==u.id?0:u.id};render()">Atur password</button>${u.role === 'Kasir' ? `<button type="button" class="b s" onclick="editPermUserId=${editPermUserId==u.id?'null':u.id};render()">Hak akses</button>` : ''}</div>${pwId == u.id ? `<input id="np" type="password" placeholder="Password baru" style="margin:6px 0 0"><button class="b s" style="margin-top:4px" onclick="setPw(${u.id})">Simpan</button>` : ''}</div></div>${i ? `<button class="b s" onclick="ask('u${u.id}',()=>{S.u=S.u.filter(y=>y.id!=${u.id});save();render()})">${armed == 'u' + u.id ? 'Yakin?' : 'Hapus'}</button>` : ''}</div>${editPermUserId == u.id ? renderPermEditor(u) : ''}</div>`;
+  }).join('');
 }
 
 let setLogoTmp=null,cpHsv=null;
