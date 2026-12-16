@@ -387,7 +387,7 @@ if(S&&!S.spBackup)S.spBackup=null;
 
 const save=()=>{try{localStorage.setItem('posy2',JSON.stringify(S))}catch(e){alert('Penyimpanan penuh! Gunakan ukuran gambar lebih kecil.')}};
 
-const DEFAULT_SHEET_URL = 'https://script.google.com/macros/s/AKfycbxrPfjDvL1azIdWOZriceUmIFaEcDaxWbB9dJ11eZKtNOoxF6ZC_Ab2bbnSp83A4QIu/exec';
+const DEFAULT_SHEET_URL = '';
 
 function getActiveSheetUrl(){
   const customUrl = (S && S.cfg && typeof S.cfg.sheetUrl === 'string') ? S.cfg.sheetUrl.trim() : '';
@@ -4327,10 +4327,10 @@ return `<div class="cd"><b>Identitas & Profil Toko</b><div style="margin-top:10p
 <label class="m" style="display:block;margin-bottom:4px">Pajak Penjualan (%)</label>
 
 <input id="sx" type="number" min="0" placeholder="0" value="${S.cfg.tax||0}">
-<label class="m" style="display:block;margin-bottom:4px">URL Webhook Google Spreadsheet (Opsional)</label>
+<label class="m" style="display:block;margin-bottom:4px">URL Webhook Google Spreadsheet</label>
 
-<input id="ssheet" type="url" placeholder="https://script.google.com/macros/s/.../exec (kosongkan untuk pakai default)" value="${esc(S.cfg.sheetUrl||'')}">
-<div class="m" style="margin:-4px 0 8px;font-size:11px">Isi dengan URL Web App Google Apps Script milik toko ini. Jika dikosongkan, data otomatis dikirim ke Spreadsheet utama (default).</div>
+<input id="ssheet" type="url" placeholder="https://script.google.com/macros/s/.../exec" value="${esc(S.cfg.sheetUrl||'')}">
+<div class="m" style="margin:-4px 0 8px;font-size:11px">Isi dengan URL Web App Google Apps Script milik toko Anda sendiri agar backup ke Google Sheets aktif. Jika dikosongkan, data hanya tersimpan di perangkat ini.</div>
 </div></div>
 
 <div class="cd"><b>5. Warna Tampilan Aplikasi</b><div class="m" style="margin-top:4px">Pilih warna putih (#FFFFFF) atau warna kustom lalu klik Simpan untuk mengubah warna seluruh aplikasi.</div>
