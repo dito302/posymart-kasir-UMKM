@@ -650,7 +650,32 @@ function hasPerm(key) {
 }
 let ME=null,pwId=0;
 
-const can=p=>ME&&(ME.role=='Admin'||(ME.role=='Manajer'&&!['users','settings'].includes(p))||(ME.role=='Kasir'&&['dash','closing','warehouse','customers','orders'].includes(p)));
+const can=p=>{
+  if(!ME)return false;
+  if(p==='salesDetail')return can('sales');
+  if(ME.role=='Admin')return true;
+  if(ME.role=='Manajer')return !['users','settings'].includes(p);
+  if(ME.role=='Kasir'){
+    const map={
+      dash:'dash.view',
+      sales:'sales.view',
+      closing:'closing.do',
+      products:'products.edit',
+      warehouse:'warehouse.view',
+      suppliers:'suppliers.view',
+      customers:'customers.view',
+      orders:'orders.view',
+      reports:'reports.view',
+      returns:'returns.view',
+      discounts:'discounts.edit',
+      users:'users.manage',
+      settings:'settings.edit'
+    };
+    const key=map[p];
+    return key?hasPerm(key):false;
+  }
+  return false;
+};
 
 async function hs(s){try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('posy:'+s));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}catch(e){let h=5381;for(const c of 'posy:'+s)h=(h*33+c.charCodeAt(0))>>>0;return 'x'+h}}
 
@@ -4245,7 +4270,7 @@ function vUser() {
   return `<div class="cd"><b>Tambah pengguna</b><div style="margin-top:8px"><input id="un" placeholder="Nama"><input id="up" type="password" placeholder="Password (min. 4 karakter)"><select id="ur"><option>Kasir</option><option>Admin</option><option>Manajer</option></select><button class="b" onclick="addU()">Tambah</button></div></div>` +
   S.u.map((u, i) => {
     const activeCnt = Object.values(getUserPerms(u)).filter(Boolean).length;
-    return `<div class="cd"><div class="r" style="align-items:flex-start"><div class="r" style="gap:10px;align-items:flex-start"><div class="av" style="background:var(--pr);color:#fff">${esc(u.name[0])}</div><div><b>${esc(u.name)}</b><div class="m">${esc(u.role)}${u.h ? '' : ' · belum ada password'}${u.role === 'Kasir' ? ` · ${activeCnt}/${PERM_DEFS.length} izin aktif` : ' · akses penuh'}</div><div class="r" style="gap:6px;margin-top:6px;justify-content:flex-start;flex-wrap:wrap"><button type="button" class="b s" onclick="pwId=${pwId==u.id?0:u.id};render()">Atur password</button>${u.role === 'Kasir' ? `<button type="button" class="b s" onclick="editPermUserId=${editPermUserId==u.id?'null':u.id};render()">Hak akses</button>` : ''}</div>${pwId == u.id ? `<input id="np" type="password" placeholder="Password baru" style="margin:6px 0 0"><button class="b s" style="margin-top:4px" onclick="setPw(${u.id})">Simpan</button>` : ''}</div></div>${i ? `<button class="b s" onclick="ask('u${u.id}',()=>{S.u=S.u.filter(y=>y.id!=${u.id});save();render()})">${armed == 'u' + u.id ? 'Yakin?' : 'Hapus'}</button>` : ''}</div>${editPermUserId == u.id ? renderPermEditor(u) : ''}</div>`;
+    return `<div class="cd"><div class="r" style="align-items:flex-start"><div class="r" style="gap:10px;align-items:flex-start"><div class="av" style="background:var(--pr);color:#fff">${esc(u.name[0])}</div><div><b>${esc(u.name)}</b><div class="m">${esc(u.role)}${u.h ? '' : ' · belum ada password'}${u.role === 'Kasir' ? ` · ${activeCnt}/${PERM_DEFS.length} izin aktif` : ' · akses penuh'}</div><div class="r" style="gap:6px;margin-top:6px;justify-content:flex-start;flex-wrap:wrap"><button type="button" class="b s" onclick="pwId=${pwId==u.id?0:u.id};render()">Atur password</button>${u.role === 'Kasir' ? `<button type="button" class="b s" onclick="editPermUserId=${editPermUserId==u.id?null:u.id};render()">Hak akses</button>` : ''}</div>${pwId == u.id ? `<input id="np" type="password" placeholder="Password baru" style="margin:6px 0 0"><button class="b s" style="margin-top:4px" onclick="setPw(${u.id})">Simpan</button>` : ''}</div></div>${i ? `<button class="b s" onclick="ask('u${u.id}',()=>{S.u=S.u.filter(y=>y.id!=${u.id});save();render()})">${armed == 'u' + u.id ? 'Yakin?' : 'Hapus'}</button>` : ''}</div>${editPermUserId == u.id ? renderPermEditor(u) : ''}</div>`;
   }).join('');
 }
 
@@ -4512,74 +4537,183 @@ ${presets.map(c=>`<button type="button" class="cp-sw ${cpHsv.hex===c?'on':''}" s
 
 </div>
 
-<div class="cd"><b>Data</b><div class="m" style="margin:6px 0 10px">Data tersimpan di browser perangkat ini saja.</div><button class="b s" onclick="ask('demo',demo)">${armed=='demo'?'Yakin? Data lama diganti':'Muat data contoh'}</button> <button class="b s" onclick="ask('wipe',wipe)">${armed=='wipe'?'Yakin? Semua terhapus':'Kosongkan semua data'}</button></div>`;
+<div class="cd"><b>Data</b><div class="m" style="margin:6px 0 10px">Data tersimpan di browser perangkat ini saja.</div><button class="b s" onclick="ask('wipe',wipe)">${armed=='wipe'?'Yakin? Semua terhapus':'Kosongkan semua data'}</button></div>`;
 
 }
 
 function wipe(){ME=null;try{localStorage.removeItem('posy_sess')}catch(e){}S={p:[],s:[],m:[],c:[],d:[],cl:[],sp:[],spBuy:[],spBackup:null,u:[{id:1,name:'Pemilik',role:'Admin'}],cfg:{store:'PosyMart',tax:0},n:0};save();render()}
 
+let repMode = '30d'; // '30d' = 30 hari terakhir, 'prevMonth' = bulan lalu, 'thisMonth' = bulan ini
+
 function vRep(){
+  const allLive = live();
+  if(allLive.length < 1){
+    return `<div class="cd m">Belum ada transaksi untuk analisis laporan.</div>`;
+  }
 
-if(live().length<3)return `<div class="cd m">Butuh beberapa transaksi untuk analisis tren. Muat data contoh di Pengaturan.</div>`;
+  const DAY = 864e5;
+  const now = new Date();
+  const yNow = now.getFullYear();
+  const mNow = now.getMonth();
 
-const DAY=864e5,now=Date.now(),days=[];for(let i=29;i>=0;i--)days.push(dk(now-i*DAY));
+  // Nama bulan Indonesia
+  const MN = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
 
-const g=group(10),vals=days.map(d=>g[d]?g[d].t:0),mx=Math.max(...vals,1),sum=(a,b)=>vals.slice(a,b).reduce((x,y)=>x+y,0),w1=sum(23,30),w0=sum(16,23),ch=pc(w1,w0);
+  // Tentukan rentang tanggal sesuai pilihan (independen dari filter custom date menu Penjualan)
+  let startTs, endTs, labelPeriode, days = [];
 
-const rec=live().filter(s=>now-s.ts<30*DAY),prod={},wd=Array(7).fill(0),hr=Array(24).fill(0);
+  if(repMode === 'prevMonth'){
+    const startD = new Date(yNow, mNow - 1, 1, 0, 0, 0, 0);
+    const endD = new Date(yNow, mNow, 0, 23, 59, 59, 999);
+    startTs = startD.getTime();
+    endTs = endD.getTime();
+    labelPeriode = `Bulan Lalu (${MN[startD.getMonth()]} ${startD.getFullYear()})`;
+    const totalDays = endD.getDate();
+    for(let d = 1; d <= totalDays; d++){
+      days.push(dk(new Date(startD.getFullYear(), startD.getMonth(), d).getTime()));
+    }
+  } else if(repMode === 'thisMonth'){
+    const startD = new Date(yNow, mNow, 1, 0, 0, 0, 0);
+    const endD = new Date(yNow, mNow, now.getDate(), 23, 59, 59, 999);
+    startTs = startD.getTime();
+    endTs = endD.getTime();
+    labelPeriode = `Bulan Ini (${MN[mNow]} ${yNow})`;
+    for(let d = 1; d <= now.getDate(); d++){
+      days.push(dk(new Date(yNow, mNow, d).getTime()));
+    }
+  } else {
+    // 30 hari terakhir
+    const endD = new Date(yNow, mNow, now.getDate(), 23, 59, 59, 999);
+    const startD = new Date(endD.getTime() - 29 * DAY);
+    startD.setHours(0, 0, 0, 0);
+    startTs = startD.getTime();
+    endTs = endD.getTime();
+    labelPeriode = '30 Hari Terakhir';
+    for(let i = 29; i >= 0; i--){
+      days.push(dk(Date.now() - i * DAY));
+    }
+  }
 
-rec.forEach(s=>{const d=new Date(s.ts);wd[d.getDay()]+=s.total;hr[d.getHours()]+=s.total;s.items.forEach(i=>{prod[i.name]=prod[i.name]||{q:0,t:0};prod[i.name].q+=i.qty;prod[i.name].t+=i.qty*i.price})});
+  // Ambil transaksi VALID murni dari rentang tanggal di atas (tidak ikut custom date Penjualan)
+  const rec = allLive.filter(s => s.ts >= startTs && s.ts <= endTs);
 
-const top=Object.entries(prod).sort((a,b)=>b[1].q-a[1].q),HN=['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'],bd=wd.indexOf(Math.max(...wd)),bh=hr.indexOf(Math.max(...hr)),slow=S.p.filter(p=>!prod[p.name]),low=S.p.filter(p=>p.stock<=5),ins=[];
+  // Hitung omzet per hari
+  const dayMap = {};
+  rec.forEach(s => {
+    const k = dk(s.ts);
+    dayMap[k] = (dayMap[k] || 0) + (s.total || 0);
+  });
 
-if(ch!==null)ins.push(`Omzet 7 hari terakhir ${ch>=0?'naik':'turun'} ${Math.abs(ch).toFixed(1)}% dibanding 7 hari sebelumnya (${rp(w1)} vs ${rp(w0)}).`);
+  const vals = days.map(d => dayMap[d] || 0);
+  const mx = Math.max(...vals, 1);
+  const totalOmzet = rec.reduce((a, s) => a + (s.total || 0), 0);
 
-ins.push(`Hari paling ramai: ${HN[bd]}. Jam puncak sekitar ${String(bh).padStart(2,'0')}.00.`);
+  // Bandingkan 7 hari terakhir periode dengan 7 hari sebelumnya (jika data cukup)
+  const sumRange = (a, b) => vals.slice(a, b).reduce((x, y) => x + y, 0);
+  const w1 = vals.length >= 7 ? sumRange(vals.length - 7, vals.length) : totalOmzet;
+  const w0 = vals.length >= 14 ? sumRange(vals.length - 14, vals.length - 7) : 0;
+  const ch = (vals.length >= 14 && w0 > 0) ? pc(w1, w0) : null;
 
-if(top[0])ins.push(`Terlaris: ${top[0][0]} (${top[0][1].q} terjual). Jaga stoknya.`);
+  // Hitung perbandingan total omzet bulan lalu vs 2 bulan lalu (khusus mode Bulan Lalu)
+  let chPrevMonth = null, prev2Total = 0;
+  if(repMode === 'prevMonth'){
+    const p2Start = new Date(yNow, mNow - 2, 1, 0, 0, 0, 0).getTime();
+    const p2End = new Date(yNow, mNow - 1, 0, 23, 59, 59, 999).getTime();
+    prev2Total = allLive.filter(s => s.ts >= p2Start && s.ts <= p2End).reduce((a, s) => a + (s.total || 0), 0);
+    if(prev2Total > 0) chPrevMonth = pc(totalOmzet, prev2Total);
+  }
 
-if(slow.length)ins.push(`${slow.length} produk tidak laku 30 hari: ${slow.slice(0,3).map(p=>p.name).join(', ')}. Coba promo.`);
+  // Hitung produk terlaris, omzet per hari dalam seminggu, dan per jam
+  const prod = {};
+  const wd = Array(7).fill(0);
+  const hr = Array(24).fill(0);
 
-if(low.length)ins.push(`Stok menipis: ${low.slice(0,4).map(p=>p.name+' ('+p.stock+')').join(', ')}.`);
+  rec.forEach(s => {
+    const d = new Date(s.ts);
+    wd[d.getDay()] += (s.total || 0);
+    hr[d.getHours()] += (s.total || 0);
+    (s.items || []).forEach(i => {
+      if(!prod[i.name]) prod[i.name] = { q: 0, t: 0 };
+      prod[i.name].q += i.qty;
+      prod[i.name].t += i.qty * i.price;
+    });
+  });
 
-const bw=10;
+  const top = Object.entries(prod).sort((a, b) => b[1].q - a[1].q);
+  const HN = ['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'];
+  const bd = wd.indexOf(Math.max(...wd));
+  const bh = hr.indexOf(Math.max(...hr));
+  const slow = S.p.filter(p => !prod[p.name]);
+  const low = S.p.filter(p => p.stock <= 5);
+  const ins = [];
 
-return `<div class="cd"><b>Omzet 30 hari terakhir</b><div class="bars"><svg viewBox="0 0 300 100" width="100%" role="img" aria-label="Grafik omzet harian">${vals.map((v,i)=>`<rect x="${i*bw+1}" y="${100-v/mx*95}" width="${bw-2}" height="${v/mx*95}" rx="2" fill="var(--pr)" opacity="${i>=23?1:.5}"/>`).join('')}</svg></div><div class="m">Batang terang = 7 hari terakhir</div></div>
+  if(repMode === 'prevMonth' && chPrevMonth !== null){
+    ins.push(`Total omzet ${labelPeriode} ${chPrevMonth >= 0 ? 'naik' : 'turun'} ${Math.abs(chPrevMonth).toFixed(1)}% dibanding bulan sebelumnya (${rp(totalOmzet)} vs ${rp(prev2Total)}).`);
+  } else if(ch !== null){
+    ins.push(`Omzet 7 hari terakhir periode ini ${ch >= 0 ? 'naik' : 'turun'} ${Math.abs(ch).toFixed(1)}% dibanding 7 hari sebelumnya (${rp(w1)} vs ${rp(w0)}).`);
+  } else {
+    ins.push(`Total omzet pada ${labelPeriode}: ${rp(totalOmzet)} dari ${rec.length} transaksi.`);
+  }
 
-<div class="cd"><b>Insight otomatis</b>${ins.map(t=>`<div style="margin-top:8px">• ${esc(t)}</div>`).join('')}</div>
+  if(rec.length > 0){
+    ins.push(`Hari paling ramai: ${HN[bd]} (${rp(wd[bd])}). Jam puncak sekitar ${String(bh).padStart(2,'0')}.00.`);
+  }
+  if(top[0]){
+    ins.push(`Produk terlaris: ${top[0][0]} (${top[0][1].q} terjual). Jaga stoknya.`);
+  }
+  if(slow.length){
+    ins.push(`${slow.length} produk tidak laku pada periode ini: ${slow.slice(0, 3).map(p => p.name).join(', ')}. Coba buat promo.`);
+  }
+  if(low.length){
+    ins.push(`Stok menipis saat ini: ${low.slice(0, 4).map(p => p.name + ' (' + p.stock + ')').join(', ')}.`);
+  }
 
-<div class="cd"><b>Top 5 produk (30 hari)</b>${top.slice(0,5).map(([n,v],i)=>`<div class="r" style="margin-top:6px"><span>${i+1}. ${esc(n)}</span><span class="m">${v.q} pcs · ${rp(v.t)}</span></div>`).join('')}</div>
+  const bw = 300 / Math.max(days.length, 1);
 
-<div class="cd"><b>Per hari dalam seminggu</b>${wd.map((v,i)=>`<div class="r m" style="margin-top:5px"><span style="width:56px">${HN[i]}</span><div style="flex:1;background:var(--bg);border-radius:4px;height:10px"><div style="width:${v/Math.max(...wd,1)*100}%;background:var(--pr);height:10px;border-radius:4px"></div></div><span style="width:90px;text-align:right">${rp(v)}</span></div>`).join('')}</div>
+  return `
+    <div style="margin-bottom:10px">
+      <span class="chip ${repMode==='prevMonth'?'on':''}" onclick="repMode='prevMonth';render()">Bulan Lalu (Valid)</span>
+      <span class="chip ${repMode==='thisMonth'?'on':''}" onclick="repMode='thisMonth';render()">Bulan Ini</span>
+      <span class="chip ${repMode==='30d'?'on':''}" onclick="repMode='30d';render()">30 Hari Terakhir</span>
+    </div>
 
-<div class="m">Analisis dihitung dari data penjualan toko Anda sendiri, bukan data pasar luar.</div>`;
+    <div class="cd">
+      <div class="r">
+        <b>Omzet ${esc(labelPeriode)}</b>
+        <span class="v" style="font-size:17px">${rp(totalOmzet)}</span>
+      </div>
+      <div class="m" style="margin-bottom:8px">${rec.length} transaksi valid</div>
+      <div class="bars">
+        <svg viewBox="0 0 300 100" width="100%" role="img" aria-label="Grafik omzet harian">
+          ${vals.map((v, i) => `<rect x="${i * bw + 0.8}" y="${100 - (v / mx * 95)}" width="${Math.max(bw - 1.6, 2)}" height="${v / mx * 95}" rx="2" fill="var(--pr)" opacity="${i >= vals.length - 7 ? 1 : 0.55}"/>`).join('')}
+        </svg>
+      </div>
+      <div class="m">Batang terang = 7 hari terakhir pada periode terpilih</div>
+    </div>
 
+    <div class="cd">
+      <b>Insight Otomatis</b>
+      ${ins.map(t => `<div style="margin-top:8px">• ${esc(t)}</div>`).join('')}
+    </div>
+
+    <div class="cd">
+      <b>Top 5 Produk (${esc(labelPeriode)})</b>
+      ${top.slice(0, 5).map(([n, v], i) => `<div class="r" style="margin-top:6px"><span>${i + 1}. ${esc(n)}</span><span class="m">${v.q} pcs · ${rp(v.t)}</span></div>`).join('') || '<div class="m" style="margin-top:6px">Belum ada produk terjual pada periode ini.</div>'}
+    </div>
+
+    <div class="cd">
+      <b>Per Hari dalam Seminggu</b>
+      ${wd.map((v, i) => `<div class="r m" style="margin-top:5px"><span style="width:56px">${HN[i]}</span><div style="flex:1;background:var(--bg);border-radius:4px;height:10px"><div style="width:${v / Math.max(...wd, 1) * 100}%;background:var(--pr);height:10px;border-radius:4px"></div></div><span style="width:90px;text-align:right">${rp(v)}</span></div>`).join('')}
+    </div>
+
+    <div class="m">Analisis dihitung murni dari data transaksi toko Anda pada periode ${esc(labelPeriode)}, terpisah dari filter custom date di menu Penjualan.</div>
+  `;
 }
-
-function demo(){const keepU=S&&S.u&&S.u.some(u=>u.h)?S.u:null;
-
-const N=[['Cappuccino',28000,'Kopi','☕','8991001001'],['Latte',30000,'Kopi','🥛','8991001002'],['Americano',22000,'Kopi','☕','8991001003'],['Espresso',18000,'Kopi','☕','8991001004'],['Bagel',22000,'Makanan','🥯','8991002001'],['Sandwich',32000,'Makanan','🥪','8991002002'],['Caesar Salad',38000,'Makanan','🥗','8991002003'],['Muffin',18000,'Makanan','🧁','8991002004'],['Jus Jeruk',20000,'Minuman','🍊','8991003001'],['Smoothie',28000,'Minuman','🥤','8991003002'],['Kue Cokelat',30000,'Dessert','🍰','8991004001'],['Cookie',12000,'Dessert','🍪','8991004002']];
-
-S={p:N.map((n,i)=>({id:1000+i,name:n[0],price:n[1],cat:n[2],emoji:n[3],barcode:n[4],img:'',stock:60})),s:[],m:[],c:[{id:1,name:'Budi Santoso',phone:'0812xxxx',pts:42,spent:620000,visits:9,ts:Date.now()},{id:2,name:'Sari Dewi',phone:'0857xxxx',pts:130,spent:2300000,visits:21,ts:Date.now()-5*864e5}],d:[{id:1,name:'Promo Member',pct:10},{id:2,name:'Diskon Akhir Pekan',pct:5}],cl:[],u:[{id:1,name:'John',role:'Admin'},{id:2,name:'Rina',role:'Kasir'}],cfg:{store:'PosyMart',tax:8},n:0};
-
-const py=['Tunai','QRIS','GoPay','Transfer Bank','Tunai','Kartu Debit'];
-
-S.p.forEach(p=>S.m.push({ts:Date.now()-61*864e5,name:p.name,type:'in',qty:p.stock,note:'Stok awal'}));
-
-for(let d=59;d>=0;d--){const k=5+Math.floor(Math.random()*7)+(d<14?4:0);for(let j=0;j<k;j++){
-
-const t=new Date();t.setDate(t.getDate()-d);t.setHours(7+Math.floor(Math.random()*13),Math.floor(Math.random()*60));if(t>Date.now())continue;
-
-const its=[];for(let c=0;c<1+Math.floor(Math.random()*3);c++){const p=S.p[Math.floor(Math.random()*Math.random()*12)%10];if(!its.find(x=>x.id==p.id))its.push({id:p.id,name:p.name,price:p.price,qty:1+Math.floor(Math.random()*2)})}
-
-const sub=its.reduce((a,i)=>a+i.price*i.qty,0),tx=Math.round(sub*.08);S.s.push({id:++S.n,ts:t.getTime(),items:its,sub,dv:0,rd:0,tx,total:sub+tx,pay:py[Math.floor(Math.random()*6)],paid:sub+tx,cust:null,custName:'',note:'',earn:0});
-
-its.forEach(i=>S.m.push({ts:t.getTime(),name:i.name,type:'out',qty:i.qty,note:'Penjualan #'+S.n}))}}
-
-S.p.forEach((p,i)=>p.stock=i%5==3?3:20+(i*7)%30);if(keepU)S.u=keepU;save();render();
-
+function demo(){
+  S={p:[],s:[],m:[],c:[],d:[],cl:[],sp:[],spBuy:[],spBackup:null,u:[{id:1,name:'Pemilik',role:'Admin'}],cfg:{store:'PosyMart',tax:0},n:0};
+  save();
+  render();
 }
-
 try{if(S&&S.cfg&&S.cfg.themeColor)applyAppTheme(S.cfg.themeColor);if(!S)demo();else render();}catch(err){console.error(err);document.body.innerHTML='<div style="padding:20px;font-family:sans-serif"><b>Terjadi kesalahan memuat tampilan:</b><pre style="white-space:pre-wrap;color:#b91c1c">'+(err&&err.message?err.message:err)+'</pre></div>';}
 
 </script>
