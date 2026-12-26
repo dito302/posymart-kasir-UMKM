@@ -4543,7 +4543,8 @@ ${presets.map(c=>`<button type="button" class="cp-sw ${cpHsv.hex===c?'on':''}" s
 
 function wipe(){ME=null;try{localStorage.removeItem('posy_sess')}catch(e){}S={p:[],s:[],m:[],c:[],d:[],cl:[],sp:[],spBuy:[],spBackup:null,u:[{id:1,name:'Pemilik',role:'Admin'}],cfg:{store:'PosyMart',tax:0},n:0};save();render()}
 
-let repMode = '30d'; // '30d' = 30 hari terakhir, 'prevMonth' = bulan lalu, 'thisMonth' = bulan ini
+let repMode = '30d'; // '30d' | 'prevMonth' | 'thisMonth' | 'custom'
+let repFrom = '', repTo = '';
 
 function vRep(){
   const allLive = live();
@@ -4559,10 +4560,33 @@ function vRep(){
   // Nama bulan Indonesia
   const MN = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
 
-  // Tentukan rentang tanggal sesuai pilihan (independen dari filter custom date menu Penjualan)
+  // Tentukan rentang tanggal sesuai pilihan (independen dari filter menu Penjualan)
   let startTs, endTs, labelPeriode, days = [];
 
-  if(repMode === 'prevMonth'){
+  if(repMode === 'custom'){
+    const startD = repFrom ? new Date(repFrom + 'T00:00:00') : new Date(yNow, mNow, 1, 0, 0, 0, 0);
+    const endD = repTo ? new Date(repTo + 'T23:59:59.999') : new Date(yNow, mNow, now.getDate(), 23, 59, 59, 999);
+
+    // Antisipasi jika user memilih tanggal awal > tanggal akhir
+    let sD = startD, eD = endD;
+    if(sD.getTime() > eD.getTime()){
+      sD = new Date(endD.getFullYear(), endD.getMonth(), endD.getDate(), 0, 0, 0, 0);
+      eD = new Date(startD.getFullYear(), startD.getMonth(), startD.getDate(), 23, 59, 59, 999);
+    }
+
+    startTs = sD.getTime();
+    endTs = eD.getTime();
+    labelPeriode = `Custom (${dk(startTs)} s/d ${dk(endTs)})`;
+
+    // Bangun daftar hari untuk grafik (dibatasi maks 366 hari agar SVG tetap ringan)
+    const cur = new Date(sD.getFullYear(), sD.getMonth(), sD.getDate());
+    let guard = 0;
+    while(cur.getTime() <= endTs && guard < 366){
+      days.push(dk(cur.getTime()));
+      cur.setDate(cur.getDate() + 1);
+      guard++;
+    }
+  } else if(repMode === 'prevMonth'){
     const startD = new Date(yNow, mNow - 1, 1, 0, 0, 0, 0);
     const endD = new Date(yNow, mNow, 0, 23, 59, 59, 999);
     startTs = startD.getTime();
@@ -4594,7 +4618,7 @@ function vRep(){
     }
   }
 
-  // Ambil transaksi VALID murni dari rentang tanggal di atas (tidak ikut custom date Penjualan)
+  // Ambil transaksi VALID murni dari rentang tanggal di atas
   const rec = allLive.filter(s => s.ts >= startTs && s.ts <= endTs);
 
   // Hitung omzet per hari
@@ -4614,7 +4638,7 @@ function vRep(){
   const w0 = vals.length >= 14 ? sumRange(vals.length - 14, vals.length - 7) : 0;
   const ch = (vals.length >= 14 && w0 > 0) ? pc(w1, w0) : null;
 
-  // Hitung perbandingan total omzet bulan lalu vs 2 bulan lalu (khusus mode Bulan Lalu)
+  // Perbandingan total omzet bulan lalu vs 2 bulan lalu (khusus mode Bulan Lalu)
   let chPrevMonth = null, prev2Total = 0;
   if(repMode === 'prevMonth'){
     const p2Start = new Date(yNow, mNow - 2, 1, 0, 0, 0, 0).getTime();
@@ -4670,12 +4694,32 @@ function vRep(){
 
   const bw = 300 / Math.max(days.length, 1);
 
+  const customBox = repMode === 'custom' ? `
+    <div class="cd">
+      <b>Rentang Tanggal Laporan (Custom Date)</b>
+      <div style="margin-top:8px;display:grid;grid-template-columns:1fr 1fr;gap:8px">
+        <div>
+          <label class="m">Dari tanggal</label>
+          <input type="date" value="${esc(repFrom || dk(startTs))}" onchange="repFrom=this.value;render()">
+        </div>
+        <div>
+          <label class="m">Sampai tanggal</label>
+          <input type="date" value="${esc(repTo || dk(endTs))}" onchange="repTo=this.value;render()">
+        </div>
+      </div>
+      ${(repFrom || repTo) ? `<button class="b s" onclick="repFrom='';repTo='';render()">Reset tanggal</button>` : ''}
+    </div>
+  ` : '';
+
   return `
     <div style="margin-bottom:10px">
       <span class="chip ${repMode==='prevMonth'?'on':''}" onclick="repMode='prevMonth';render()">Bulan Lalu (Valid)</span>
       <span class="chip ${repMode==='thisMonth'?'on':''}" onclick="repMode='thisMonth';render()">Bulan Ini</span>
       <span class="chip ${repMode==='30d'?'on':''}" onclick="repMode='30d';render()">30 Hari Terakhir</span>
+      <span class="chip ${repMode==='custom'?'on':''}" onclick="repMode='custom';if(!repFrom)repFrom=dk(new Date(new Date().getFullYear(),new Date().getMonth(),1).getTime());if(!repTo)repTo=dk(Date.now());render()">Custom Date</span>
     </div>
+
+    ${customBox}
 
     <div class="cd">
       <div class="r">
