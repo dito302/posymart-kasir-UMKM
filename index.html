@@ -40,7 +40,12 @@
 }
 
 *{box-sizing:border-box}
-html,body{height:100%;margin:0}
+html,body{
+  height:100%;
+  margin:0;
+  overflow-x:hidden; /* Mencegah layar meluber ke samping */
+  width:100%;
+}
 button,a,.b,.ib,.tab,.chip,.pc,.q button,.help,.sb a{touch-action:manipulation}
 body{
   background:var(--bg);
@@ -166,7 +171,21 @@ body{
 
 /* POS SPLIT LAYOUT */
 .pos{display:grid;grid-template-columns:5fr 7fr;gap:14px;align-items:start}
-.pos .cd{margin:0}
+.pos .cd{
+  margin:0;
+  min-width:0;       /* Wajib agar isi kartu tidak mendesak keluar layar */
+  max-width:100%;
+}
+
+.tabs{
+  display:flex;
+  gap:6px;
+  margin-bottom:12px;
+  overflow-x:auto;   /* Biar kategori bisa digeser kiri-kanan dengan mulus */
+  padding-bottom:4px;
+  -webkit-overflow-scrolling:touch; /* Scroll halus di HP */
+  max-width:100%;
+}
 .pos .sale{position:sticky;top:12px}
 
 .r{display:flex;justify-content:space-between;align-items:center;gap:8px}
@@ -194,7 +213,7 @@ body{
 .q button:hover{background:var(--pr);color:#fff}
 
 /* CATEGORY TABS */
-.tabs{display:flex;gap:6px;margin-bottom:12px;overflow-x:auto;padding-bottom:2px}
+
 .tab{
   padding:7px 14px;border-radius:99px;
   background:var(--bg);color:var(--mu);cursor:pointer;
@@ -205,7 +224,16 @@ body{
 .tab.on{background:var(--tx);color:var(--cd);border-color:var(--tx)}
 
 /* PRODUCT GRID - RETAIL KELONTONG STYLE */
-.gr{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:10px}
+.gr{
+  display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(148px,1fr));
+  gap:10px;
+  max-height:62vh;
+  overflow-y:auto;
+  overflow-x:hidden;
+  padding-right:2px;
+  -webkit-overflow-scrolling:touch;
+}
 .pc{
   border:1.5px solid var(--br);border-radius:14px;padding:9px;
   cursor:pointer;position:relative;background:var(--cd);
@@ -287,10 +315,42 @@ input:focus,select:focus,textarea:focus{
 .fraud-warn{background:rgba(220,38,38,.08);border-left-color:var(--dn)}
 .sc-vid{width:100%;max-height:240px;background:#000;border-radius:12px;object-fit:cover;display:block;margin:8px 0}
 
-@media(max-width:900px){
+/* Tablet Landscape & Laptop kecil (901px - 1180px) */
+@media(max-width:1180px) and (min-width:901px){
+  .sb{width:196px;padding:14px 10px}
+  .mn{padding:14px 16px}
+  .pos{grid-template-columns:minmax(300px,5fr) minmax(0,7fr);gap:12px}
+  .gr{grid-template-columns:repeat(3,minmax(0,1fr));max-height:60vh}
+  .st{grid-template-columns:repeat(2,1fr)}
+}
+
+/* Tablet Portrait (601px - 900px) */
+@media(max-width:900px) and (min-width:601px){
+  .sb{position:fixed;left:-250px;top:0;bottom:0;width:240px;transition:left .22s ease}
+  .sb.open{left:0}
+  .ov.open{display:block;position:fixed;inset:0;background:rgba(15,23,42,.5);backdrop-filter:blur(2px);z-index:15}
+  .mb{display:grid}
+  .mn{padding:14px 16px}
+  .st{grid-template-columns:repeat(2,1fr)}
+  .pos{grid-template-columns:minmax(270px,5fr) minmax(0,7fr);gap:12px;align-items:start}
+  .pos .sale{position:sticky;top:12px}
+  .gr{grid-template-columns:repeat(2,minmax(0,1fr));max-height:58vh}
+  .srch{max-width:260px}
+  #mb{max-width:520px}
+}
+
+/* HP / Ponsel (<= 600px) */
+@media(max-width:600px){
   .sb{position:fixed;left:-240px;top:0;bottom:0;transition:left .22s ease}
-  .sb.open{left:0}.ov.open{display:block;position:fixed;inset:0;background:rgba(15,23,42,.5);backdrop-filter:blur(2px);z-index:15}
-  .mb{display:grid}.st{grid-template-columns:1fr 1fr}.pos{grid-template-columns:1fr}.pos .sale{order:2;position:static}.srch{display:none}.mn{padding:12px}
+  .sb.open{left:0}
+  .ov.open{display:block;position:fixed;inset:0;background:rgba(15,23,42,.5);backdrop-filter:blur(2px);z-index:15}
+  .mb{display:grid}
+  .st{grid-template-columns:1fr 1fr}
+  .pos{grid-template-columns:1fr}
+  .pos .sale{order:2;position:static}
+  .gr{grid-template-columns:repeat(2,minmax(0,1fr));max-height:58vh}
+  .srch{display:none}
+  .mn{padding:12px}
 }
 
 @media print{
@@ -697,7 +757,7 @@ function bell(){const l=S.p.filter(p=>p.stock<=5);modal(`<b>Notifikasi stok</b><
 
 const pc=(a,b)=>b?(a-b)/b*100:null;
 
-const dl=(d,t)=>d===null?`<span class="m">${t}</span>`:`<span class="${d>=0?'up':'dn'}">${d>=0?'▲':'▼'} ${Math.abs(d).toFixed(1)}% dari kemarin</span>`;
+const dl=(d,t='')=>d===null?`<span class="m">${t}</span>`:`<span class="${d>=0?'up':'dn'}">${d>=0?'▲':'▼'} ${Math.abs(d).toFixed(1)}% dari kemarin</span>`;
 
 let selVarIdx=0, selOptVal='';
 let claimedPts=0, claimedTxPts=0, claimedCustId='';
