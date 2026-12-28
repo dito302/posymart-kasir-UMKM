@@ -1073,17 +1073,41 @@ return{sub,dv,rd,usedPts,tx,total:Math.max(0,sub-dv-rd+tx)}
 // === FITUR SCAN BARCODE KEMASAN ===
 
 function stopScanner(){
-
-if(scanTimer){clearInterval(scanTimer);scanTimer=null}
-
-if(scanStream){
-
-scanStream.getTracks().forEach(t=>t.stop());
-
-scanStream=null;
-
+  if(scanTimer){clearInterval(scanTimer);scanTimer=null}
+  if(scanStream){
+    scanStream.getTracks().forEach(t=>t.stop());
+    scanStream=null;
+  }
 }
 
+let _audioCtx = null;
+function playBeep(ok = true){
+  try{
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if(!Ctx) return;
+    if(!_audioCtx) _audioCtx = new Ctx();
+    if(_audioCtx.state === 'suspended') _audioCtx.resume();
+
+    const osc = _audioCtx.createOscillator();
+    const gain = _audioCtx.createGain();
+    osc.type = 'sine';
+    osc.frequency.value = ok ? 1050 : 320; // 1050Hz = bip sukses, 320Hz = gagal
+    gain.gain.value = 0.12;
+
+    osc.connect(gain);
+    gain.connect(osc.destination);
+    osc.start();
+    osc.stop(_audioCtx.currentTime + 0.12);
+  }catch(e){}
+}
+let lastScanCode = '', lastScanTs = 0;
+
+function canAcceptScan(code){
+  const now = Date.now();
+  if(code === lastScanCode && (now - lastScanTs) < 1200) return false;
+  lastScanCode = code;
+  lastScanTs = now;
+  return true;
 }
 
 function findProductByBarcode(code){
@@ -1110,6 +1134,7 @@ if(scanTarget==='product'){
 
 if($('#pb'))$('#pb').value=clean;
 
+playBeep(true); // <-- TARUH DI SINI (bunyi saat isi barcode di menu Produk)
 stopScanner();closeM();
 
 return true;
@@ -1120,11 +1145,11 @@ const prod=findProductByBarcode(clean);
 
 if(prod){
 
-if((prod.stock||0)<=0){alert('Stok '+prod.name+' habis!');return false}
+if((prod.stock||0)<=0){playBeep(false);alert('Stok '+prod.name+' habis!');return false}
 
 const curQty=getCartQtyForProduct(prod.id);
 
-if(curQty>=prod.stock){alert('Jumlah di keranjang sudah mencapai batas stok '+prod.name);return false}
+if(curQty>=prod.stock){playBeep(false);alert('Jumlah di keranjang sudah mencapai batas stok '+prod.name);return false}
 
 if(fromSearch)q='';
 
@@ -1133,6 +1158,7 @@ stopScanner();
 if($('#modal').style.display=='flex')closeM();
 
 addWithChoice(prod.id,null,'');
+playBeep(true); // <-- TARUH DI SINI (bunyi saat produk masuk keranjang)
 
 return true;
 
@@ -1140,6 +1166,7 @@ return true;
 
 if(!fromSearch){
 
+playBeep(false); // <-- (opsional) bunyi rendah kalau barcode belum terdaftar
 const st=$('#scstatus');
 
 if(st)st.innerHTML=`<span class="no">Barcode <b>${esc(clean)}</b> belum terdaftar di produk mana pun.</span>`;
@@ -1231,23 +1258,15 @@ const codes=await det.detect(vid);
 if(codes&&codes.length){
 
 const val=(codes[0].rawValue||'').trim();
-
-if(val){
-
-if(scanTarget==='product'){
-
-if($('#pb'))$('#pb').value=val;
-
-stopScanner();closeM();
-
-}else{
-
-const added=handleBarcodeHit(val,false);
-
-if(!added&&st)st.innerHTML=`<span class="no">Barcode <b>${esc(val)}</b> belum terdaftar.</span>`;
-
-}
-
+if(val && canAcceptScan(val)){
+  if(scanTarget==='product'){
+    if($('#pb'))$('#pb').value=val;
+    playBeep(true);
+    stopScanner();closeM();
+  }else{
+    const added=handleBarcodeHit(val,false);
+    if(!added&&st)st.innerHTML=`<span class="no">Barcode <b>${esc(val)}</b> belum terdaftar.</span>`;
+  }
 }
 
 }
