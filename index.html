@@ -785,13 +785,9 @@ if(prevFocusId==='wh_search'){const e=$('#wh_search');if(e){e.focus();e.setSelec
 if(prevFocusId==='hist_search'){const e=$('#hist_search');if(e){e.focus();e.setSelectionRange(histQ.length,histQ.length)}}
 }
 function head(){
-  // Kosongkan header atas saat di halaman Kasir & Dasbor agar KPI langsung di paling atas
+  // Kosongkan header atas saat di halaman Kasir & Dasbor
   if(pg === 'dash') return '';
-  const n=Object.values(cart).reduce((a,b)=>a+b,0),low=S.p.filter(p=>p.stock<=5).length;
-  return `<div class="top"><button class="ib mb" onclick="menu(1)">☰</button><div><h1>${pg=='salesDetail'?'Detail Penjualan':(NAV.find(x=>x[0]==pg)||['',''])[2]}</h1><div class="m">${esc(S.cfg.store)}</div></div>
-<div class="srch"><span>🔍</span><input id="sq" placeholder="Cari produk / barcode..." value="${esc(q)}" oninput="q=this.value;if(pg!='dash')pg='dash';render()" onkeydown="if(event.key=='Enter'&&this.value.trim()){handleBarcodeHit(this.value.trim(),true)}"><kbd>⌘K</kbd></div>
-<button class="ib" title="Scan Barcode" onclick="openScanner('cart')">📷</button>
-<button class="ib" style="margin-left:auto" onclick="bell()">🔔${low?`<i class="bd">${low}</i>`:''}</button><button class="ib" onclick="go('dash')">🛒${n?`<i class="bd">${n}</i>`:''}</button></div>`;
+  return `<div class="top"><button class="ib mb" onclick="menu(1)">☰</button><div><h1>${pg=='salesDetail'?'Detail Penjualan':(NAV.find(x=>x[0]==pg)||['',''])[2]}</h1><div class="m">${esc(S.cfg.store)}</div></div></div>`;
 }
 
 function bell(){const l=S.p.filter(p=>p.stock<=5);modal(`<b>Notifikasi stok</b><div style="margin-top:8px">${l.length?l.map(p=>`<div class="r it"><span style="display:flex;align-items:center;gap:8px"><span class="th" style="width:26px;height:26px;font-size:15px">${pThumb(p)}</span>${esc(p.name)}</span><b class="no">sisa ${p.stock}</b></div>`).join(''):'<div class="m">Semua stok aman.</div>'}</div><button class="b g" style="width:100%;margin-top:10px" onclick="closeM()">Tutup</button>`)}
@@ -1341,6 +1337,8 @@ function vDash(){
   const icoSearch = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>`;
   const icoScan   = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><line x1="7" y1="12" x2="17" y2="12"/></svg>`;
   const icoTrash  = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>`;
+  const icoBell   = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>`;
+  const lowCount  = S.p.filter(p => (p.stock || 0) <= 5).length;
 
   // Urutan baru: 1. Total Penjualan, 2. Pelanggan Member, 3. Pesanan (Rata-rata dihapus)
   const stat=[
@@ -1352,7 +1350,8 @@ function vDash(){
   const cats=['Semua',...new Set(S.p.map(p=>p.cat))],ql=q.toLowerCase(),L=S.p.filter(p=>(cat=='Semua'||p.cat==cat)&&(p.name.toLowerCase().includes(ql)||String(p.barcode||'').toLowerCase().includes(ql)));
   const ids=Object.keys(cart),k=calc(),c=cust?C(cust):null;
 
-  return `<div class="st">${stat.map(s=>`<div class="cd"><div class="ic">${s[0]}</div><div><div class="m">${s[1]}</div><div class="v">${s[2]}</div>${s[3]}</div></div>`).join('')}</div>
+  return `${lowCount ? `<div class="cd r" style="padding:10px 14px;margin-bottom:12px;border-left:4px solid var(--dn);cursor:pointer" onclick="bell()"><span class="m"><b class="no">${lowCount} produk stok menipis</b> — ketuk untuk lihat daftar</span><span class="b s" style="padding:4px 10px;font-size:11px">Lihat</span></div>` : ''}
+  <div class="st">${stat.map(s=>`<div class="cd"><div class="ic">${s[0]}</div><div><div class="m">${s[1]}</div><div class="v">${s[2]}</div>${s[3]}</div></div>`).join('')}</div>
 
 <div class="pos">
   <!-- KOLOM KIRI: KATEGORI & PRODUK (LEBIH LEBAR + SCROLLING) -->
@@ -1363,7 +1362,9 @@ function vDash(){
         <span>${icoSearch}</span>
         <input id="sq" placeholder="Cari produk / barcode..." value="${esc(q)}" oninput="q=this.value;render()" onkeydown="if(event.key=='Enter'&&this.value.trim()){handleBarcodeHit(this.value.trim(),true)}">
       </div>
+    
       <button type="button" class="b s" style="white-space:nowrap;flex:none;display:flex;align-items:center;gap:6px" onclick="openScanner('cart')">${icoScan} Scan</button>
+      <button type="button" class="ib" title="Stok Menipis" onclick="bell()">${icoBell}${lowCount ? `<i class="bd">${lowCount}</i>` : ''}</button>
     </div>
     
     <div class="tabs">${cats.map(x=>`<button class="tab ${cat==x?'on':''}" onclick="cat='${x}';render()">${esc(x)}</button>`).join('')}</div>
