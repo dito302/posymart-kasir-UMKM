@@ -157,7 +157,7 @@ body{
   box-shadow:var(--sh);padding:16px;margin-bottom:14px;
   border:1px solid var(--br);
 }
-.st{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:14px}
+.st{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:14px}
 .st .cd{margin:0;display:flex;gap:12px;align-items:center;padding:14px 16px}
 .ic{
   width:44px;height:44px;border-radius:12px;
@@ -170,7 +170,7 @@ body{
 .dn{color:var(--dn);font-size:11px;font-weight:600}
 
 /* POS SPLIT LAYOUT */
-.pos{display:grid;grid-template-columns:5fr 7fr;gap:14px;align-items:start}
+.pos{display:grid;grid-template-columns:7.5fr 4.5fr;gap:14px;align-items:start}
 .pos .cd{
   margin:0;
   min-width:0;       /* Wajib agar isi kartu tidak mendesak keluar layar */
@@ -228,10 +228,10 @@ body{
   display:grid;
   grid-template-columns:repeat(auto-fill,minmax(148px,1fr));
   gap:10px;
-  max-height:62vh;
+  max-height:70vh;
   overflow-y:auto;
   overflow-x:hidden;
-  padding-right:2px;
+  padding-right:4px;
   -webkit-overflow-scrolling:touch;
 }
 .pc{
@@ -766,17 +766,13 @@ if(prevFocusId==='wh_search'){const e=$('#wh_search');if(e){e.focus();e.setSelec
 if(prevFocusId==='hist_search'){const e=$('#hist_search');if(e){e.focus();e.setSelectionRange(histQ.length,histQ.length)}}
 }
 function head(){
-
-const n=Object.values(cart).reduce((a,b)=>a+b,0),low=S.p.filter(p=>p.stock<=5).length;
-
-return `<div class="top"><button class="ib mb" onclick="menu(1)">☰</button><div><h1>${pg=='dash'?'Selamat datang kembali, '+esc(ME.name)+'! 👋':pg=='salesDetail'?'Detail Penjualan':(NAV.find(x=>x[0]==pg)||['',''])[2]}</h1><div class="m">${pg=='dash'?'Berikut kondisi toko Anda hari ini.':esc(S.cfg.store)}</div></div>
-
+  // Kosongkan header atas saat di halaman Kasir & Dasbor agar KPI langsung di paling atas
+  if(pg === 'dash') return '';
+  const n=Object.values(cart).reduce((a,b)=>a+b,0),low=S.p.filter(p=>p.stock<=5).length;
+  return `<div class="top"><button class="ib mb" onclick="menu(1)">☰</button><div><h1>${pg=='salesDetail'?'Detail Penjualan':(NAV.find(x=>x[0]==pg)||['',''])[2]}</h1><div class="m">${esc(S.cfg.store)}</div></div>
 <div class="srch"><span>🔍</span><input id="sq" placeholder="Cari produk / barcode..." value="${esc(q)}" oninput="q=this.value;if(pg!='dash')pg='dash';render()" onkeydown="if(event.key=='Enter'&&this.value.trim()){handleBarcodeHit(this.value.trim(),true)}"><kbd>⌘K</kbd></div>
-
 <button class="ib" title="Scan Barcode" onclick="openScanner('cart')">📷</button>
-
-<button class="ib" style="${'margin-left:auto'}" onclick="bell()">🔔${low?`<i class="bd">${low}</i>`:''}</button><button class="ib" onclick="go('dash')">🛒${n?`<i class="bd">${n}</i>`:''}</button></div>`;
-
+<button class="ib" style="margin-left:auto" onclick="bell()">🔔${low?`<i class="bd">${low}</i>`:''}</button><button class="ib" onclick="go('dash')">🛒${n?`<i class="bd">${n}</i>`:''}</button></div>`;
 }
 
 function bell(){const l=S.p.filter(p=>p.stock<=5);modal(`<b>Notifikasi stok</b><div style="margin-top:8px">${l.length?l.map(p=>`<div class="r it"><span style="display:flex;align-items:center;gap:8px"><span class="th" style="width:26px;height:26px;font-size:15px">${pThumb(p)}</span>${esc(p.name)}</span><b class="no">sisa ${p.stock}</b></div>`).join(''):'<div class="m">Semua stok aman.</div>'}</div><button class="b g" style="width:100%;margin-top:10px" onclick="closeM()">Tutup</button>`)}
@@ -1314,21 +1310,44 @@ drop.innerHTML=`<div class="r it" style="padding:8px;cursor:pointer" onclick="se
 }
 
 function vDash(){
+  const t0=dk(Date.now()),t1=dk(Date.now()-864e5),lastClosed=(S.cfg&&S.cfg.lastClosedTs)?S.cfg.lastClosedTs:0,closedToday=lastClosed&&dk(lastClosed)===t0;
+  const A=live().filter(s=>dk(s.ts)==t0&&(!closedToday||s.ts>lastClosed)),B=live().filter(s=>dk(s.ts)==t1);
 
-const t0=dk(Date.now()),t1=dk(Date.now()-864e5),lastClosed=(S.cfg&&S.cfg.lastClosedTs)?S.cfg.lastClosedTs:0,closedToday=lastClosed&&dk(lastClosed)===t0;
-const A=live().filter(s=>dk(s.ts)==t0&&(!closedToday||s.ts>lastClosed)),B=live().filter(s=>dk(s.ts)==t1);
+  const sa=A.reduce((a,s)=>a+s.total,0),sb=B.reduce((a,s)=>a+s.total,0);
 
-const sa=A.reduce((a,s)=>a+s.total,0),sb=B.reduce((a,s)=>a+s.total,0),av=A.length?sa/A.length:0,bv=B.length?sb/B.length:0;
+  // Ikon SVG simpel & modern (tanpa emoji)
+  const icoSales = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>`;
+  const icoCust  = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>`;
+  const icoOrd   = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>`;
 
-const stat=[['💲','Total Penjualan',rp(sa),dl(pc(sa,sb))],['🧾','Pesanan',A.length,dl(pc(A.length,B.length))],['👥','Pelanggan Member',S.c.length,`<span class="m">${S.c.filter(c=>dk(c.ts)==t0).length} baru hari ini</span>`],['🧺','Rata-rata Pesanan',rp(av),dl(pc(av,bv))]];
+  // Urutan baru: 1. Total Penjualan, 2. Pelanggan Member, 3. Pesanan (Rata-rata dihapus)
+  const stat=[
+    [icoSales,'Total Penjualan',rp(sa),dl(pc(sa,sb))],
+    [icoCust,'Pelanggan Member',S.c.length,`<span class="m">${S.c.filter(c=>dk(c.ts)==t0).length} baru hari ini</span>`],
+    [icoOrd,'Pesanan',A.length,dl(pc(A.length,B.length))]
+  ];
 
-const cats=['Semua',...new Set(S.p.map(p=>p.cat))],ql=q.toLowerCase(),L=S.p.filter(p=>(cat=='Semua'||p.cat==cat)&&(p.name.toLowerCase().includes(ql)||String(p.barcode||'').toLowerCase().includes(ql)));
+  const cats=['Semua',...new Set(S.p.map(p=>p.cat))],ql=q.toLowerCase(),L=S.p.filter(p=>(cat=='Semua'||p.cat==cat)&&(p.name.toLowerCase().includes(ql)||String(p.barcode||'').toLowerCase().includes(ql)));
+  const ids=Object.keys(cart),k=calc(),c=cust?C(cust):null;
 
-const ids=Object.keys(cart),k=calc(),c=cust?C(cust):null;
+  return `<div class="st">${stat.map(s=>`<div class="cd"><div class="ic">${s[0]}</div><div><div class="m">${s[1]}</div><div class="v">${s[2]}</div>${s[3]}</div></div>`).join('')}</div>
 
-return `<div class="st">${stat.map(s=>`<div class="cd"><div class="ic">${s[0]}</div><div><div class="m">${s[1]}</div><div class="v">${s[2]}</div>${s[3]}</div></div>`).join('')}</div>
+<div class="pos">
+  <!-- KOLOM KIRI: KATEGORI & PRODUK (LEBIH LEBAR + SCROLLING) -->
+  <div class="cd">
+    <div class="r" style="margin-bottom:10px;gap:8px;flex-wrap:wrap">
+      <div class="srch" style="margin-left:0;max-width:260px">
+        <span>🔍</span>
+        <input id="sq" placeholder="Cari produk / barcode..." value="${esc(q)}" oninput="q=this.value;render()" onkeydown="if(event.key=='Enter'&&this.value.trim()){handleBarcodeHit(this.value.trim(),true)}">
+      </div>
+      <button class="b s" style="white-space:nowrap" onclick="openScanner('cart')">📷 Scan Produkmu</button>
+    </div>
+    <div class="tabs">${cats.map(x=>`<button class="tab ${cat==x?'on':''}" onclick="cat='${x}';render()">${esc(x)}</button>`).join('')}</div>
+    <div class="gr">${L.map(p=>{const isOut=(p.stock||0)<=getCartQtyForProduct(p.id);return `<div class="pc ${isOut?'o':''}" onclick="add(${p.id})"><div class="th">${pThumb(p)}</div><b style="font-size:13px">${esc(p.name)}</b><div class="m">${rp(p.price)}${p.stock<=5?' · sisa '+p.stock:''}</div>${p.barcode?`<div class="m" style="font-size:10px">▮ ${esc(p.barcode)}</div>`:''}<span class="pl">+</span></div>`}).join('')||'<div class="m">Produk tidak ditemukan.</div>'}</div>
+  </div>
 
-<div class="pos"><div class="cd sale"><div class="r"><b style="font-size:15px">Penjualan Saat Ini</b><span class="m">${ids.length} jenis</span></div>
+  <!-- KOLOM KANAN: PENJUALAN SAAT INI -->
+  <div class="cd sale"><div class="r"><b style="font-size:15px">Penjualan Saat Ini</b><span class="m">${ids.length} jenis</span></div>
 
 ${custPickerHtml()}
 
@@ -1337,23 +1356,16 @@ ${ids.length?ids.map(i=>{const info=parseCartKey(i),p=info.p,safeKey=esc(i).repl
 <div style="margin:10px 0">${showN?`<input placeholder="Catatan pesanan..." value="${esc(note)}" oninput="note=this.value">`:`<button class="tab" onclick="showN=true;render()">+ Tambah Catatan</button>`}</div>
 
 <div class="r m"><span>Subtotal</span><span>${rp(k.sub)}</span></div>
-
 <div class="r" style="margin:6px 0"><select style="margin:0;width:60%" onchange="dsc=this.value;render()"><option value="">Tanpa diskon</option>${S.d.map(x=>`<option value="${x.id}" ${dsc==x.id?'selected':''}>${esc(x.name)} (${x.pct}%)</option>`).join('')}</select><span class="m">${k.dv?'−'+rp(k.dv):''}</span></div>
 
 ${c&&getClaimedTakenPts(c)>0?`<div style="margin:6px 0;padding:8px 10px;border:1px solid var(--br);border-radius:10px;background:var(--bg)">
 <label class="r m" style="margin-bottom:6px;cursor:pointer"><span><input type="checkbox" style="width:auto;margin:0 6px 0 0" ${redeem?'checked':''} onchange="redeem=this.checked;render()">Pakai poin yang sudah diambil (${getClaimedTakenPts(c)} poin = ${rp(getClaimedTakenPts(c)*100)})</span><span>${k.rd?'−'+rp(k.rd):''}</span></label>
 </div>`:''}
-
 <div class="r m"><span>Pajak (${S.cfg.tax}%)</span><span>${rp(k.tx)}</span></div>
-
 <div class="r" style="margin:10px 0;padding-top:10px;border-top:1px solid var(--br)"><b>Total</b><span class="tot">${rp(k.total)}</span></div>
 
 <div class="r"><button class="b g" style="flex:1" onclick="cart={};note='';showN=false;redeem=false;render()">Kosongkan</button><button class="b" style="flex:2" onclick="${ids.length?'openPay()':''}">Bayar ${rp(k.total)}</button></div></div>
-
-<div class="cd"><div class="r" style="margin-bottom:10px"><div class="tabs" style="margin:0;flex:1">${cats.map(x=>`<button class="tab ${cat==x?'on':''}" onclick="cat='${x}';render()">${esc(x)}</button>`).join('')}</div><button class="b s" style="white-space:nowrap" onclick="openScanner('cart')">📷 Scan Produkmu</button></div>
-
-<div class="gr">${L.map(p=>{const isOut=(p.stock||0)<=getCartQtyForProduct(p.id);return `<div class="pc ${isOut?'o':''}" onclick="add(${p.id})"><div class="th">${pThumb(p)}</div><b style="font-size:13px">${esc(p.name)}</b><div class="m">${rp(p.price)}${p.stock<=5?' · sisa '+p.stock:''}</div>${p.barcode?`<div class="m" style="font-size:10px">▮ ${esc(p.barcode)}</div>`:''}<span class="pl">+</span></div>`}).join('')||'<div class="m">Produk tidak ditemukan.</div>'}</div></div></div>`;
-
+</div>`;
 }
 
 function add(id){
