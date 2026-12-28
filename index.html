@@ -415,6 +415,55 @@ button:active,[role="button"]:active{transform:scale(.97)}
 .cp-hex-box input{border:0;background:none;margin:0;padding:4px 0;font-family:ui-monospace,monospace;font-weight:600;text-transform:uppercase}
 .nota-head{text-align:center;margin-bottom:6px}
 .nota-logo{width:54px;height:54px;border-radius:50%;object-fit:cover;display:block;margin:0 auto 4px}
+/* === FULL SCREEN SCANNER (BARCODE & FOTO PRODUK) === */
+#fullScan{
+  position:fixed;inset:0;z-index:200;
+  background:#000;color:#fff;
+  display:none;flex-direction:column;
+}
+#fullScan.open{display:flex}
+#fsVid{
+  position:absolute;inset:0;width:100%;height:100%;
+  object-fit:cover;
+}
+.fs-top{
+  position:relative;z-index:2;
+  display:flex;justify-content:space-between;align-items:center;
+  padding:14px 16px;
+  background:linear-gradient(to bottom,rgba(0,0,0,.7),transparent);
+}
+.fs-mode{
+  position:relative;z-index:2;
+  display:flex;gap:8px;justify-content:center;
+  margin-top:8px;
+}
+.fs-btn{
+  padding:9px 16px;border-radius:99px;border:1.5px solid rgba(255,255,255,.35);
+  background:rgba(15,23,42,.55);color:#fff;font-weight:700;font-size:13px;
+  cursor:pointer;backdrop-filter:blur(6px);
+}
+.fs-btn.on{background:var(--pr);border-color:var(--pr)}
+.fs-bottom{
+  position:relative;z-index:2;margin-top:auto;
+  padding:14px 16px calc(16px + env(safe-area-inset-bottom,0px));
+  background:linear-gradient(to top,rgba(0,0,0,.88) 65%,transparent);
+}
+.fs-list{
+  max-height:140px;overflow-y:auto;
+  display:flex;flex-direction:column;gap:6px;
+  margin:10px 0;
+}
+.fs-item{
+  display:flex;justify-content:space-between;align-items:center;
+  background:rgba(255,255,255,.14);backdrop-filter:blur(6px);
+  padding:7px 10px;border-radius:10px;font-size:12.5px;
+}
+.fs-shutter{
+  width:64px;height:64px;border-radius:50%;
+  border:4px solid #fff;background:var(--pr);
+  color:#fff;font-size:22px;cursor:pointer;
+  display:grid;place-items:center;margin:0 auto 10px;
+}
 </style>
 </head>
 <body>
@@ -424,6 +473,7 @@ button:active,[role="button"]:active{transform:scale(.97)}
 <div class="mn" id="mn"></div>
 
 <div id="modal"><div id="mb"></div></div>
+<div id="fullScan"></div>
 
 <script>
 
@@ -1220,22 +1270,235 @@ if(st)st.innerHTML='<span class="no">Izin kamera ditolak atau tidak ada kamera. 
 
 }
 
-function openScanner(target='cart'){
+// === FULL SCREEN SCANNER: BARCODE & FOTO PRODUK ===
+let fsMode = 'barcode'; // 'barcode' | 'photo'
+let fsItems = {};       // keranjang sementara { productId: qty }
+let fsCooldown = 0;
 
-scanTarget=target;
+function closeFullScan() {
+  stopScanner();
+  const el = $('#fullScan');
+  if (el) el.classList.remove('open');
+}
 
-modal(`<div class="r"><b>📷 Scan Barcode Kemasan</b><button class="b s" onclick="stopScanner();closeM()">Tutup</button></div>
+function addFsItem(p) {
+  if (!p) return;
+  if ((p.stock || 0) <= 0) {
+    setFsStatus(`⚠️ Stok ${p.name} habis`, true);
+    return;
+  }
+  const cur = (fsItems[p.id] || 0) + getCartQtyForProduct(p.id);
+  if (cur >= (p.stock || 0)) {
+    setFsStatus(`⚠️ Stok ${p.name} sudah maksimal`, true);
+    return;
+  }
+  fsItems[p.id] = (fsItems[p.id] || 0) + 1;
+  setFsStatus(`✅ +1 ${p.name} ditambahkan`, false);
+  renderFsList();
+}
 
-<div class="m" style="margin-top:4px">${target=='product'?'Pindai barcode untuk mengisi kode produk':'Pindai barcode kemasan agar produk otomatis masuk keranjang'}</div>
+function setFsStatus(msg, isWarn) {
+  const st = $('#fsStatus');
+  if (!st) return;
+  st.textContent = msg;
+  st.style.color = isWarn ? '#fca5a5' : '#a7f3d0';
+}
 
+function renderFsList() {
+  const box = $('#fsList');
+  const btn = $('#fsNextBtn');
+  if (!box) return;
+  const entries = Object.entries(fsItems);
+  const totalQty = entries.reduce((a, [, q]) => a + q, 0);
+
+  if (!entries.length) {
+    box.innerHTML = `<div style="text-align:center;font-size:12px;opacity:.75;padding:6px">Belum ada produk yang di-scan</div>`;
+  } else {
+    box.innerHTML = entries.map(([pid, qty]) => {
+      const p = P(pid);
+      if (!p) return '';
+      return `<div class="fs-item">
+        <span><b>${esc(p.name)}</b> <span style="opacity:.8">· ${rp(p.price)}</span></span>
+        <span style="display:flex;align-items:center;gap:8px">
+          <b>x${qty}</b>
+          <button type="button" style="background:rgba(255,255,255,.2);border:0;color:#fff;border-radius:6px;padding:2px 7px;cursor:pointer" onclick="delete fsItems[${pid}];renderFsList()">✕</button>
+        </span>
+      </div>`;
+    }).join('');
+  }
+  if (btn) {
+    btn.textContent = totalQty > 0 ? `Lanjutkan (${totalQty} Produk) →` : 'Lanjutkan ke Penjualan';
+  }
+}
+
+function switchFsMode(mode) {
+  fsMode = mode;
+  $('#fsModeBar')?.classList.toggle('on', mode === 'barcode');
+  $('#fsModePho')?.classList.toggle('on', mode === 'photo');
+  const sh = $('#fsShutter');
+  if (sh) sh.style.display = mode === 'photo' ? 'grid' : 'none';
+  setFsStatus(
+    mode === 'barcode'
+      ? 'Arahkan kamera ke barcode kemasan produk...'
+      : 'Arahkan kamera ke produk, lalu tekan tombol foto bulat',
+    false
+  );
+}
+
+// Hitung sidik warna sederhana (grid 4x4 RGB) dari gambar/video untuk pencocokan foto produk
+function getImgSig(src) {
+  const cv = document.createElement('canvas');
+  cv.width = 4; cv.height = 4;
+  const ctx = cv.getContext('2d');
+  ctx.drawImage(src, 0, 0, 4, 4);
+  const d = ctx.getImageData(0, 0, 4, 4).data;
+  const sig = [];
+  for (let i = 0; i < d.length; i += 4) sig.push(d[i], d[i+1], d[i+2]);
+  return sig;
+}
+
+function sigDiff(a, b) {
+  let s = 0;
+  for (let i = 0; i < a.length; i++) s += Math.abs(a[i] - b[i]);
+  return s;
+}
+
+function snapPhotoProduct() {
+  const vid = $('#fsVid');
+  if (!vid || vid.readyState < 2) {
+    setFsStatus('Kamera belum siap, tunggu sebentar...', true);
+    return;
+  }
+  const withImg = S.p.filter(p => p.img);
+  if (!withImg.length) {
+    setFsStatus('Belum ada produk yang memiliki foto. Upload foto di menu Produk dulu.', true);
+    return;
+  }
+  setFsStatus('Mencocokkan foto produk...', false);
+  const targetSig = getImgSig(vid);
+  const scored = [];
+  let done = 0;
+
+  withImg.forEach(p => {
+    const im = new Image();
+    im.onload = () => {
+      try {
+        scored.push({ p, diff: sigDiff(targetSig, getImgSig(im)) });
+      } catch (e) {}
+      done++;
+      if (done === withImg.length) finishPhotoMatch(scored);
+    };
+    im.onerror = () => {
+      done++;
+      if (done === withImg.length) finishPhotoMatch(scored);
+    };
+    im.src = p.img;
+  });
+}
+
+function finishPhotoMatch(scored) {
+  if (!scored.length) {
+    setFsStatus('Gagal membaca foto produk.', true);
+    return;
+  }
+  scored.sort((a, b) => a.diff - b.diff);
+  const best = scored[0].p;
+  addFsItem(best);
+}
+
+function finishFullScan() {
+  Object.entries(fsItems).forEach(([pid, qty]) => {
+    const p = P(pid);
+    if (!p) return;
+    for (let i = 0; i < qty; i++) addWithChoice(p.id, null, '');
+  });
+  fsItems = {};
+  closeFullScan();
+  pg = 'dash';
+  render();
+  // Otomatis scroll ke bagian Penjualan Saat Ini
+  setTimeout(() => {
+    const saleEl = document.querySelector('.pos .sale');
+    if (saleEl) saleEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, 80);
+}
+
+function openScanner(target = 'cart') {
+  scanTarget = target;
+  // Jika dipanggil dari menu Produk (untuk isi kolom barcode produk), tetap pakai modal lama yang ringkas
+  if (target === 'product') {
+    modal(`<div class="r"><b>📷 Scan Barcode Produk</b><button class="b s" onclick="stopScanner();closeM()">Tutup</button></div>
 <video id="scvid" class="sc-vid" playsinline muted></video>
-
 <div id="scstatus" class="m" style="min-height:18px;margin-bottom:8px">Menyiapkan kamera...</div>
-
 <div class="r"><input id="scmanual" style="margin:0" placeholder="Ketik / scan barcode lalu tekan Enter" onkeydown="if(event.key=='Enter')submitManualBarcode()"><button class="b" onclick="submitManualBarcode()">Proses</button></div>`);
+    startCameraScan();
+    return;
+  }
 
-startCameraScan();
+  fsItems = {};
+  fsMode = 'barcode';
+  const wrap = $('#fullScan');
+  if (!wrap) return;
+  wrap.innerHTML = `
+    <video id="fsVid" playsinline muted></video>
+    <div class="fs-top">
+      <b style="font-size:16px">Scan Produk</b>
+      <button type="button" class="fs-btn" onclick="closeFullScan()">✕ Tutup</button>
+    </div>
+    <div class="fs-mode">
+      <button type="button" id="fsModeBar" class="fs-btn on" onclick="switchFsMode('barcode')">▮ Scan Barcode</button>
+      <button type="button" id="fsModePho" class="fs-btn" onclick="switchFsMode('photo')">📷 Scan Foto Produk</button>
+    </div>
+    <div class="fs-bottom">
+      <div id="fsStatus" style="text-align:center;font-size:12.5px;margin-bottom:8px;min-height:18px">Menyiapkan kamera...</div>
+      <button type="button" id="fsShutter" class="fs-shutter" style="display:none" onclick="snapPhotoProduct()">📷</button>
+      <div id="fsList" class="fs-list"></div>
+      <button type="button" id="fsNextBtn" class="b" style="width:100%" onclick="finishFullScan()">Lanjutkan ke Penjualan</button>
+    </div>
+  `;
+  wrap.classList.add('open');
+  renderFsList();
+  startFullCamera();
+}
 
+async function startFullCamera() {
+  const vid = $('#fsVid');
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    setFsStatus('Kamera tidak tersedia di browser/perangkat ini.', true);
+    return;
+  }
+  try {
+    stopScanner();
+    scanStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } } });
+    if (!vid) return;
+    vid.srcObject = scanStream;
+    await vid.play();
+    setFsStatus('Arahkan kamera ke barcode kemasan produk...', false);
+
+    if ('BarcodeDetector' in window) {
+      const det = new BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'code_39', 'qr_code'] });
+      scanTimer = setInterval(async () => {
+        if (fsMode !== 'barcode' || !vid || vid.readyState < 2) return;
+        if (Date.now() < fsCooldown) return;
+        try {
+          const codes = await det.detect(vid);
+          if (codes && codes.length) {
+            const val = (codes[0].rawValue || '').trim();
+            if (val) {
+              fsCooldown = Date.now() + 1200; // jeda 1,2 detik agar 1 barcode tidak ke-scan dobel
+              const prod = findProductByBarcode(val);
+              if (prod) addFsItem(prod);
+              else setFsStatus(`Barcode ${val} belum terdaftar di produk.`, true);
+            }
+          }
+        } catch (e) {}
+      }, 350);
+    } else {
+      setFsStatus('Deteksi barcode otomatis tidak didukung browser ini. Coba mode Scan Foto Produk.', true);
+    }
+  } catch (e) {
+    setFsStatus('Izin kamera ditolak atau tidak ada kamera.', true);
+  }
 }
 
 function selectCustomer(id){
