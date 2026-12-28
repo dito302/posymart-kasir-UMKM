@@ -315,27 +315,37 @@ input:focus,select:focus,textarea:focus{
 .fraud-warn{background:rgba(220,38,38,.08);border-left-color:var(--dn)}
 .sc-vid{width:100%;max-height:240px;background:#000;border-radius:12px;object-fit:cover;display:block;margin:8px 0}
 
-/* Tablet Landscape & Laptop kecil (901px - 1180px) */
+/* Tablet Landscape / Horizontal (901px - 1180px) */
 @media(max-width:1180px) and (min-width:901px){
-  .sb{width:196px;padding:14px 10px}
-  .mn{padding:14px 16px}
-  .pos{grid-template-columns:minmax(300px,5fr) minmax(0,7fr);gap:12px}
-  .gr{grid-template-columns:repeat(3,minmax(0,1fr));max-height:60vh}
-  .st{grid-template-columns:repeat(2,1fr)}
+  .sb{width:190px;padding:14px 10px}
+  .mn{padding:12px 14px}
+  /* 3 kartu statistik tetap horizontal 1 baris */
+  .st{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:12px}
+  .st .cd{padding:10px 12px;gap:8px}
+  .st .ic{width:36px;height:36px}
+  .st .v{font-size:16px}
+  /* Produk lebih lebar (7.5fr), Penjualan Saat Ini lebih ramping (4.5fr) */
+  .pos{grid-template-columns:minmax(0,7.5fr) minmax(250px,4.5fr);gap:12px;align-items:start}
+  .gr{grid-template-columns:repeat(auto-fill,minmax(130px,1fr));max-height:66vh}
 }
 
-/* Tablet Portrait (601px - 900px) */
+/* Tablet Portrait / Vertikal (601px - 900px) */
 @media(max-width:900px) and (min-width:601px){
   .sb{position:fixed;left:-250px;top:0;bottom:0;width:240px;transition:left .22s ease}
   .sb.open{left:0}
   .ov.open{display:block;position:fixed;inset:0;background:rgba(15,23,42,.5);backdrop-filter:blur(2px);z-index:15}
   .mb{display:grid}
-  .mn{padding:14px 16px}
-  .st{grid-template-columns:repeat(2,1fr)}
-  .pos{grid-template-columns:minmax(270px,5fr) minmax(0,7fr);gap:12px;align-items:start}
-  .pos .sale{position:sticky;top:12px}
-  .gr{grid-template-columns:repeat(2,minmax(0,1fr));max-height:58vh}
-  .srch{max-width:260px}
+  .mn{padding:12px}
+  /* 3 kartu statistik mengecil otomatis & tetap 1 baris horizontal */
+  .st{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}
+  .st .cd{padding:10px;gap:8px}
+  .st .ic{width:34px;height:34px}
+  .st .v{font-size:15px}
+  .st .m{font-size:11px}
+  /* Produk lebih lebar, Penjualan Saat Ini lebih ramping */
+  .pos{grid-template-columns:minmax(0,1.5fr) minmax(230px,1fr);gap:10px;align-items:start}
+  .pos .sale{position:sticky;top:12px;padding:12px}
+  .gr{grid-template-columns:repeat(auto-fill,minmax(122px,1fr));max-height:68vh}
   #mb{max-width:520px}
 }
 
@@ -345,12 +355,21 @@ input:focus,select:focus,textarea:focus{
   .sb.open{left:0}
   .ov.open{display:block;position:fixed;inset:0;background:rgba(15,23,42,.5);backdrop-filter:blur(2px);z-index:15}
   .mb{display:grid}
-  .st{grid-template-columns:1fr 1fr}
-  .pos{grid-template-columns:1fr}
-  .pos .sale{order:2;position:static}
-  .gr{grid-template-columns:repeat(2,minmax(0,1fr));max-height:58vh}
+  .mn{padding:10px}
+  /* 3 kartu statistik mengecil otomatis & tetap 1 baris horizontal */
+  .st{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:10px}
+  .st .cd{padding:8px 6px;gap:6px;flex-direction:column;align-items:flex-start}
+  .st .ic{width:28px;height:28px;border-radius:8px}
+  .st .ic svg{width:15px;height:15px}
+  .st .v{font-size:13.5px}
+  .st .m{font-size:10px;line-height:1.2}
+  .st .up,.st .dn{font-size:9.5px}
+  /* Produk di atas penuh, Penjualan Saat Ini di bawah */
+  .pos{grid-template-columns:1fr;gap:10px}
+  .pos .sale{position:static;padding:12px}
+  .gr{grid-template-columns:repeat(2,minmax(0,1fr));max-height:54vh;gap:8px}
   .srch{display:none}
-  .mn{padding:12px}
+  .dash-srch{display:flex !important}
 }
 
 @media print{
@@ -1319,6 +1338,9 @@ function vDash(){
   const icoSales = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>`;
   const icoCust  = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>`;
   const icoOrd   = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>`;
+  const icoSearch = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>`;
+  const icoScan   = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><line x1="7" y1="12" x2="17" y2="12"/></svg>`;
+  const icoTrash  = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>`;
 
   // Urutan baru: 1. Total Penjualan, 2. Pelanggan Member, 3. Pesanan (Rata-rata dihapus)
   const stat=[
@@ -1335,13 +1357,15 @@ function vDash(){
 <div class="pos">
   <!-- KOLOM KIRI: KATEGORI & PRODUK (LEBIH LEBAR + SCROLLING) -->
   <div class="cd">
-    <div class="r" style="margin-bottom:10px;gap:8px;flex-wrap:wrap">
-      <div class="srch" style="margin-left:0;max-width:260px">
-        <span>🔍</span>
+    <div class="r dash-tools" style="margin-bottom:10px;gap:8px;flex-wrap:nowrap">
+      <button type="button" class="ib mb" onclick="menu(1)" title="Menu">☰</button>
+      <div class="srch dash-srch" style="margin-left:0;flex:1;max-width:none;display:flex">
+        <span>${icoSearch}</span>
         <input id="sq" placeholder="Cari produk / barcode..." value="${esc(q)}" oninput="q=this.value;render()" onkeydown="if(event.key=='Enter'&&this.value.trim()){handleBarcodeHit(this.value.trim(),true)}">
       </div>
-      <button class="b s" style="white-space:nowrap" onclick="openScanner('cart')">📷 Scan Produkmu</button>
+      <button type="button" class="b s" style="white-space:nowrap;flex:none;display:flex;align-items:center;gap:6px" onclick="openScanner('cart')">${icoScan} Scan</button>
     </div>
+    
     <div class="tabs">${cats.map(x=>`<button class="tab ${cat==x?'on':''}" onclick="cat='${x}';render()">${esc(x)}</button>`).join('')}</div>
     <div class="gr">${L.map(p=>{const isOut=(p.stock||0)<=getCartQtyForProduct(p.id);return `<div class="pc ${isOut?'o':''}" onclick="add(${p.id})"><div class="th">${pThumb(p)}</div><b style="font-size:13px">${esc(p.name)}</b><div class="m">${rp(p.price)}${p.stock<=5?' · sisa '+p.stock:''}</div>${p.barcode?`<div class="m" style="font-size:10px">▮ ${esc(p.barcode)}</div>`:''}<span class="pl">+</span></div>`}).join('')||'<div class="m">Produk tidak ditemukan.</div>'}</div>
   </div>
@@ -1351,7 +1375,7 @@ function vDash(){
 
 ${custPickerHtml()}
 
-${ids.length?ids.map(i=>{const info=parseCartKey(i),p=info.p,safeKey=esc(i).replace(/'/g,"\\'");return `<div class="it"><div class="th">${pThumb(p)}</div><div style="flex:1"><b>${esc(info.fullName)}</b><div class="m">${rp(info.unitPrice)}${p&&p.barcode?' · '+esc(p.barcode):''}</div></div><div class="q"><button onclick="chg('${safeKey}',-1)">−</button>${cart[i]}<button onclick="chg('${safeKey}',1)">+</button></div><b style="min-width:70px;text-align:right">${rp(info.unitPrice*cart[i])}</b><span style="cursor:pointer" onclick="delete cart['${safeKey}'];render()">🗑</span></div>`}).join(''):'<div class="m" style="padding:22px 0;text-align:center">Keranjang kosong. Ketuk produk atau scan barcode kemasan.</div>'}
+${ids.length?ids.map(i=>{const info=parseCartKey(i),p=info.p,safeKey=esc(i).replace(/'/g,"\\'");return `<div class="it"><div class="th">${pThumb(p)}</div><div style="flex:1"><b>${esc(info.fullName)}</b><div class="m">${rp(info.unitPrice)}${p&&p.barcode?' · '+esc(p.barcode):''}</div></div><div class="q"><button onclick="chg('${safeKey}',-1)">−</button>${cart[i]}<button onclick="chg('${safeKey}',1)">+</button></div><b style="min-width:70px;text-align:right">${rp(info.unitPrice*cart[i])}</b><span style="cursor:pointer;color:var(--mu);display:grid;place-items:center" title="Hapus" onclick="delete cart['${safeKey}'];render()">${icoTrash}</span></div>`}).join(''):'<div class="m" style="padding:22px 0;text-align:center">Keranjang kosong. Ketuk produk atau scan barcode kemasan.</div>'}
 
 <div style="margin:10px 0">${showN?`<input placeholder="Catatan pesanan..." value="${esc(note)}" oninput="note=this.value">`:`<button class="tab" onclick="showN=true;render()">+ Tambah Catatan</button>`}</div>
 
