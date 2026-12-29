@@ -754,7 +754,7 @@ $('#sb').style.display='none';menu(0);
 
 const setup=S.u.every(u=>!u.h);
 
-$('#mn').innerHTML=`<div style="max-width:380px;margin:8vh auto 0"><div class="cd" style="padding:22px"><div style="text-align:center"><div class="ic" style="margin:0 auto 10px;width:52px;height:52px;font-size:24px">🛍</div><h1 style="font-size:20px;margin:0">${esc(S.cfg.store)}</h1><div class="m" style="margin-bottom:16px">${setup?'Buat akun pemilik untuk pertama kali':'Masuk untuk melanjutkan'}</div></div>`+
+$('#mn').innerHTML=`<div style="max-width:380px;margin:8vh auto 0"><div class="cd" style="padding:22px"><div style="text-align:center"><img src="logo.png" alt="Logo" style="margin:0 auto 10px;width:52px;height:52px;object-fit:contain;border-radius:10px;display:block"><h1 style="font-size:20px;margin:0">${esc(S.cfg.store)}</h1><div class="m" style="margin-bottom:16px">${setup?'Buat akun pemilik untuk pertama kali':'Masuk untuk melanjutkan'}</div></div>`+
 
 (setup?`<input id="ln" placeholder="Nama pemilik" value="${esc(S.u[0].name)}"><input id="lp" type="password" placeholder="Buat password (min. 4 karakter)"><input id="lq" type="password" placeholder="Ulangi password">`:`<select id="ln">${S.u.filter(u=>u.h).map(u=>`<option value="${u.id}">${esc(u.name)} (${esc(u.role)})</option>`).join('')}</select><input id="lp" type="password" placeholder="Password" onkeydown="if(event.key=='Enter')login()">`)+
 
@@ -819,7 +819,7 @@ if(!can(pg))pg='dash';
 
 $('#sb').style.display='';const u=ME;
 
-$('#sb').innerHTML=`<div class="logo">🛍 ${esc(S.cfg.store)}</div>`+NAV.filter(n=>can(n[0])).map(n=>`<a class="${pg==n[0]?'on':''}" onclick="go('${n[0]}')"><i>${n[1]}</i>${n[2]}</a>`).join('')+
+$('#sb').innerHTML=`<div class="logo" style="display:flex;align-items:center;gap:8px"><img src="logo.png" alt="Logo" style="width:28px;height:28px;object-fit:contain;border-radius:6px">${esc(S.cfg.store)}</div>`+NAV.filter(n=>can(n[0])).map(n=>`<a class="${pg==n[0]?'on':''}" onclick="go('${n[0]}')"><i>${n[1]}</i>${n[2]}</a>`).join('')+
 
 `<div class="help" onclick="openCS()"><b>🎧 Butuh bantuan?</b><br>Tanya Customer Service</div><div class="me"><div class="av">${esc(u.name[0])}</div><div><b>${esc(u.name)}</b><div style="font-size:11px;opacity:.85">${esc(u.role)}</div></div></div><a onclick="logout()" style="margin-top:8px"><i>🚪</i>Keluar</a>`;
 
