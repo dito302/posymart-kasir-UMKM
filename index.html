@@ -1814,7 +1814,7 @@ claimedPts=0;claimedTxPts=0;claimedCustId='';
 cart={};cash='';note='';showN=false;redeem=false;dsc='';
 
 window._n=notaText(s);
-
+if (btCharacteristic) printRawText(window._n);
 modal(`<div style="text-align:center"><div class="ck">✓</div><b style="font-size:17px">Pembayaran Berhasil</b><div class="tot" style="margin-top:4px">${rp(s.total)}</div>${s.paid>s.total?`<div class="m">Kembalian ${rp(s.paid-s.total)}</div>`:''}${c?`<div class="m">+${earn} poin untuk ${esc(c.name)}</div>`:''}</div><div id="nota">${notaHeadHtml()}${esc(window._n)}</div>${nbtn()}`);
 
 render();
@@ -1909,7 +1909,7 @@ function applyAppTheme(sbHex, bgHex) {
   root.style.setProperty('--br', '#e2e8f0');
 }
 
-const nbtn=()=>`<div class="r"><button class="b" style="flex:1" onclick="window.print()">🖨 Cetak Nota</button><button class="b s" onclick="cp()">Salin</button><button class="b s" onclick="closeM()">Tutup</button></div><div class="m" style="margin-top:8px">Jika Cetak tidak bereaksi, gunakan Export → PDF di halaman artifact, atau Salin nota ke aplikasi printer thermal / WhatsApp.</div>`;
+const nbtn=()=>`<div class="r"><button class="b" style="flex:1" onclick="printRawText(window._n)">🖨 Cetak Thermal</button><button class="b s" onclick="connectPrinter()">🔗 Printer</button><button class="b s" onclick="cp()">Salin</button><button class="b s" onclick="closeM()">Tutup</button></div><div class="m" style="margin-top:8px">Klik <b>Printer</b> 1x di awal untuk sambung Bluetooth. Setelah terhubung, setiap transaksi otomatis tercetak.</div>`;
 
 function notaHeadHtml(){
 
@@ -4982,6 +4982,69 @@ function vRep(){
 
     <div class="m">Analisis dihitung murni dari data transaksi toko Anda pada periode ${esc(labelPeriode)}, terpisah dari filter custom date di menu Penjualan.</div>
   `;
+}
+  // === KONEKSI PRINTER BLUETOOTH THERMAL 58MM (RPP02N) ===
+let btDevice = null;
+let btCharacteristic = null;
+
+async function connectPrinter() {
+  if (!navigator.bluetooth) {
+    alert('Browser ini tidak mendukung Bluetooth. Gunakan Google Chrome di HP Android atau Laptop.');
+    return false;
+  }
+  try {
+    btDevice = await navigator.bluetooth.requestDevice({
+      acceptAllDevices: true,
+      optionalServices: [
+        '000018f0-0000-1000-8000-00805f9b34fb',
+        'e7810a71-73ae-499d-8c15-faa9aef0c3f2',
+        '49535343-fe7d-4ae5-8fa9-9fafd205e455'
+      ]
+    });
+    const server = await btDevice.gatt.connect();
+    const services = await server.getPrimaryServices();
+    for (const s of services) {
+      const chars = await s.getCharacteristics();
+      const writable = chars.find(c => c.properties.write || c.properties.writeWithoutResponse);
+      if (writable) {
+        btCharacteristic = writable;
+        break;
+      }
+    }
+    if (!btCharacteristic) {
+      alert('Printer terhubung, tapi jalur cetak tidak ditemukan.');
+      return false;
+    }
+    alert('✅ Berhasil terhubung ke printer: ' + (btDevice.name || 'RPP02N'));
+    return true;
+  } catch (err) {
+    alert('Gagal terhubung: ' + err.message);
+    return false;
+  }
+}
+
+async function printRawText(text) {
+  if (!btCharacteristic) {
+    const ok = await connectPrinter();
+    if (!ok) return;
+  }
+  try {
+    const encoder = new TextEncoder();
+    // Perintah ESC/POS: Reset printer + Teks struk + Enter 4x agar kertas keluar
+    const data = encoder.encode('\x1B\x40' + text + '\n\n\n\n');
+    const chunkSize = 100; // Kirim bertahap agar printer RPP02N tidak macet
+    for (let i = 0; i < data.length; i += chunkSize) {
+      const chunk = data.slice(i, i + chunkSize);
+      if (btCharacteristic.properties.writeWithoutResponse) {
+        await btCharacteristic.writeValueWithoutResponse(chunk);
+      } else {
+        await btCharacteristic.writeValue(chunk);
+      }
+    }
+  } catch (err) {
+    alert('Gagal mencetak: ' + err.message + '. Coba hubungkan ulang printer.');
+    btCharacteristic = null;
+  }
 }
 function demo(){
   S={p:[],s:[],m:[],c:[],d:[],cl:[],sp:[],spBuy:[],spBackup:null,u:[{id:1,name:'Pemilik',role:'Admin'}],cfg:{store:'PosyMart',tax:0},n:0};
